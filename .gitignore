@@ -1,0 +1,10 @@
+.DS_Store
+*.pages
+*.pdf
+__.py[cod]
+__pycache__/
+.venv/
+var/
+.env
+*.sqlite3
+*.log
