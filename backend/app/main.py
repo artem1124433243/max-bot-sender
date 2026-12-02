@@ -12,6 +12,7 @@ from .integrations.channels_check import verify_channels
 from .integrations.max import check_connection, close_bot
 from .modules.channels import load_registry
 from .modules.content_plan import get_material_for_date, load_plan
+from .modules.publications import publish_for_date
 
 settings = get_settings()
 
@@ -101,6 +102,11 @@ async def publications(
             limit=limit,
         )
     }
+
+
+@app.post("/api/v1/publications/run")
+async def publications_run(date: Optional[str] = Query(default=None)) -> dict:
+    return await publish_for_date(date_cls.fromisoformat(date) if date else None)
 
 
 @app.get("/api/v1/runs")

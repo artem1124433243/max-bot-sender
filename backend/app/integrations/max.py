@@ -85,7 +85,7 @@ def mock_answer(method: str, args: tuple) -> dict:
     if method == "get_me":
         return {"user_id": 1, "first_name": "Тестовый бот", "username": "test_bot"}
     if method == "send_message":
-        return {"message": {"body": {"mid": 1, "text": args[1]}, "recipient": {"chat_id": args[0]}}}
+        return {"message": {"mid": 1, "text": args[1]}, "recipient": {"chat_id": args[0]}}
     if method == "get_chat_by_id":
         return {"chat_id": args[0], "title": f"Канал {args[0]}", "status": "active"}
     if method == "get_me_from_chat":
