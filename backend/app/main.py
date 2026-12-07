@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from datetime import date as date_cls
@@ -10,19 +11,36 @@ from .config import get_settings
 from .errors import NotFoundError, register_error_handlers
 from .integrations.channels_check import verify_channels
 from .integrations.max import check_connection, close_bot
+from .modules import journal
 from .modules.channels import load_registry
 from .modules.content_plan import get_material_for_date, load_plan
+from .modules.mailer import notify_publication
 from .modules.publications import publish_for_date
+from .modules.schedule import run_daily
 
 settings = get_settings()
 
 logging.basicConfig(level=logging.DEBUG if settings.app.debug else logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+async def daily_job() -> None:
+    result = await publish_for_date()
+    logger.info("Плановый запуск: %s", result.get("status"))
+    notify_publication(result)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     storage.init_storage()
+    task = None
+    if settings.schedule.enabled:
+        task = asyncio.create_task(
+            run_daily(settings.schedule.hour, settings.schedule.minute, daily_job)
+        )
     yield
+    if task is not None:
+        task.cancel()
     await close_bot()
 
 
@@ -94,30 +112,24 @@ async def publications(
     status: Optional[str] = Query(default=None),
     limit: int = Query(default=100, ge=1, le=1000),
 ) -> dict:
-    return {
-        "items": storage.list_publications(
-            publish_date=date,
-            channel_id=channel_id,
-            status=status,
-            limit=limit,
-        )
-    }
+    return {"items": journal.publications(date, channel_id, status, limit)}
 
 
 @app.post("/api/v1/publications/run")
 async def publications_run(date: Optional[str] = Query(default=None)) -> dict:
-    return await publish_for_date(date_cls.fromisoformat(date) if date else None)
+    result = await publish_for_date(date_cls.fromisoformat(date) if date else None)
+    notify_publication(result)
+    return result
 
 
 @app.get("/api/v1/runs")
 async def runs(limit: int = Query(default=50, ge=1, le=500)) -> dict:
-    return {"items": storage.list_runs(limit=limit)}
+    return {"items": journal.runs(limit)}
 
 
 @app.get("/api/v1/runs/{run_id}")
 async def run(run_id: int) -> dict:
-    data = storage.get_run(run_id)
+    data = journal.run_details(run_id)
     if data is None:
         raise NotFoundError(f"Запуск {run_id} не найден")
-    data["results"] = storage.list_run_results(run_id)
     return data
