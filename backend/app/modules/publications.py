@@ -1,9 +1,24 @@
+import asyncio
 from datetime import date
 from typing import Optional
 
 from .. import storage
 from ..integrations.max import send_message, to_dict
 from .content_plan import get_material_for_date
+
+SEND_ATTEMPTS = 3
+RETRY_DELAY = 2
+
+
+async def _send_with_retry(chat_id: str, text: str) -> dict:
+    result = {}
+    for attempt in range(1, SEND_ATTEMPTS + 1):
+        result = await send_message(chat_id, text)
+        if result["ok"]:
+            return result
+        if attempt < SEND_ATTEMPTS:
+            await asyncio.sleep(RETRY_DELAY)
+    return result
 
 
 async def publish_for_date(publish_date: Optional[date] = None) -> dict:
@@ -24,7 +39,7 @@ async def publish_for_date(publish_date: Optional[date] = None) -> dict:
     sent = 0
     for channel in channels:
         publication_id = storage.create_publication(target, text, channel["id"], material.get("item_id"))
-        result = await send_message(channel["max_chat_id"], text)
+        result = await _send_with_retry(channel["max_chat_id"], text)
 
         if result["ok"]:
             data = to_dict(result.get("data"))

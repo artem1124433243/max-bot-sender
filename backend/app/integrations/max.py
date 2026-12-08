@@ -30,7 +30,10 @@ def to_dict(data) -> dict:
 
 async def api_call(method: str, *args) -> dict:
     if get_settings().max_api.transport == "mock":
-        return {"ok": True, "data": mock_answer(method, args)}
+        answer = mock_answer(method, args)
+        if "__error__" in answer:
+            return {"ok": False, "message": answer["__error__"]}
+        return {"ok": True, "data": answer}
 
     bot = get_bot()
     if bot is None:
@@ -85,8 +88,18 @@ def mock_answer(method: str, args: tuple) -> dict:
     if method == "get_me":
         return {"user_id": 1, "first_name": "Тестовый бот", "username": "test_bot"}
     if method == "send_message":
+        chat_id = str(args[0])
+        if chat_id.endswith("777"):
+            return {"__error__": "Канал не найден"}
+        if chat_id.endswith("888"):
+            return {"__error__": "Бот не имеет прав на публикацию"}
+        if chat_id.endswith("999"):
+            return {"__error__": "Тестовый сбой отправки"}
         return {"message": {"mid": 1, "text": args[1]}, "recipient": {"chat_id": args[0]}}
     if method == "get_chat_by_id":
+        chat_id = str(args[0])
+        if chat_id.endswith("999"):
+            return {"__error__": "Канал не найден"}
         return {"chat_id": args[0], "title": f"Канал {args[0]}", "status": "active"}
     if method == "get_me_from_chat":
         return {"user_id": 1, "is_admin": True, "is_owner": False}

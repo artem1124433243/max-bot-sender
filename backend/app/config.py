@@ -50,6 +50,13 @@ class MailSettings(BaseModel):
     username: str = ""
     password: SecretStr = SecretStr("")
     from_address: str = ""
+    notify_to: str = ""
+
+
+class ScheduleSettings(BaseModel):
+    enabled: bool = False
+    hour: int = Field(default=9, ge=0, le=23)
+    minute: int = Field(default=0, ge=0, le=59)
 
 
 class Settings(BaseSettings):
@@ -68,6 +75,7 @@ class Settings(BaseSettings):
     registry: RegistrySettings = Field(default_factory=RegistrySettings)
     max_api: MaxApiSettings = Field(default_factory=MaxApiSettings)
     mail: MailSettings = Field(default_factory=MailSettings)
+    schedule: ScheduleSettings = Field(default_factory=ScheduleSettings)
 
     def public_dump(self) -> dict:
         data = self.model_dump(mode="json")
