@@ -20,7 +20,7 @@ export const ROBOT_STATES: Record<RobotState, RobotStateConfig> = {
   success: {
     state: 'success',
     tone: 'green',
-    image: '/design/robot-success.png',
+    image: `${import.meta.env.BASE_URL}design/robot-success.png`,
     badge: { label: 'Успешно завершено', tone: 'success' },
     title: 'Работа успешно завершена',
     online: true,
@@ -28,7 +28,7 @@ export const ROBOT_STATES: Record<RobotState, RobotStateConfig> = {
   error: {
     state: 'error',
     tone: 'pink',
-    image: '/design/robot-error.png',
+    image: `${import.meta.env.BASE_URL}design/robot-error.png`,
     badge: { label: 'Завершено с ошибками', tone: 'danger' },
     title: 'Работа завершена с ошибками',
     online: false,
@@ -36,7 +36,7 @@ export const ROBOT_STATES: Record<RobotState, RobotStateConfig> = {
   waiting: {
     state: 'waiting',
     tone: 'blue',
-    image: '/design/robot-waiting.png',
+    image: `${import.meta.env.BASE_URL}design/robot-waiting.png`,
     badge: { label: 'Ожидает запуска', tone: 'info' },
     title: 'Робот ожидает запуска',
     online: true,
@@ -44,7 +44,7 @@ export const ROBOT_STATES: Record<RobotState, RobotStateConfig> = {
   processing: {
     state: 'processing',
     tone: 'blue',
-    image: '/design/robot-processing.png',
+    image: `${import.meta.env.BASE_URL}design/robot-processing.png`,
     badge: { label: 'Выполняет обработку', tone: 'info' },
     title: 'Робот выполняет обработку',
     online: true,

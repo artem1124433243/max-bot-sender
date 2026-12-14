@@ -9,7 +9,7 @@ import { parseBackendDate } from '@/entities/run';
 import { humanizeError } from '@/entities/publication';
 import styles from './RunDetail.module.css';
 
-const A = '/design';
+const A = `${import.meta.env.BASE_URL}design`;
 
 interface RunDetailProps {
   run: Run;

@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom';
 import { ROUTES } from '@/shared/lib/routes';
 import styles from './Sidebar.module.css';
 
-const A = '/design';
+const A = `${import.meta.env.BASE_URL}design`;
 
 const NAV_ITEMS = [
   {

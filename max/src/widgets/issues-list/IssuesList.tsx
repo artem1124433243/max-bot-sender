@@ -3,7 +3,7 @@ import type { BackendRunResult } from '@/entities/run';
 import { parseBackendDate } from '@/entities/run';
 import styles from './IssuesList.module.css';
 
-const A = '/design';
+const A = `${import.meta.env.BASE_URL}design`;
 
 interface IssuesListProps {
   runNumber: number | null;

@@ -17,7 +17,7 @@ export const ROUTES = {
   runTab: (id: string, tab: RunTab) => `/runs/${id}/${tab}`,
   runTabAll: (id: string, tab: RunTab) => `/runs/${id}/${tab}/all`,
   journal: '/journals',
-  journalExport: '/api/v1/publications/export.csv',
+  journalExport: `${import.meta.env.BASE_URL}api/v1/publications/export.csv`,
   contentPlan: '/content-plan',
   issues: '/issues',
 } as const;

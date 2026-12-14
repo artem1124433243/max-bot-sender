@@ -181,3 +181,43 @@ POST /api/v1/publications/run?date=...      запустить публикац�
 Ожидаемые ошибки наследуются от `MaxBotError` и несут `code` и HTTP-статус.
 API отвечает `{"error": {"code": "...", "message": "..."}}`, необработанные
 исключения уходят наружу в этом же виде, без трейсбека.
+
+## Веб-интерфейс
+
+Фронтенд — `max/` (React + Vite). Сборка: `cd max && npm install && npm run build`.
+Готовые файлы попадают в `max/dist`, backend раздаёт их сам (SPA-fallback).
+
+Переменные сборки (`max/.env`):
+
+| Переменная | Значение |
+|---|---|
+| `VITE_RUNS_API_URL` | база API, по умолчанию `/api/v1` |
+| `VITE_DEMO_MODE` | `true` — открыть интерфейс в обычном браузере без MAX |
+| `VITE_MAX_WEBAPP_JS` | адрес SDK MAX |
+
+## Развёртывание
+
+```bash
+cd backend
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+python -m scripts.seed_demo       # опционально: демо-данные
+.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8888
+```
+
+Сервис systemd (`/etc/systemd/system/maxbot.service`) запускает тот же uvicorn
+с `Restart=always`. Внешний доступ — порт 8888; при необходимости перед
+backend ставится nginx (например, `/maxbot/` → `127.0.0.1:8888`).
+
+Новые эндпоинты интерфейса:
+
+```
+GET  /api/v1/dashboard                 сводка главной страницы
+GET  /api/v1/schedule                  состояние расписания
+GET  /api/v1/plans/current             активный план с материалами
+GET  /api/v1/runs?period=7d|30d|all    фильтры истории запусков
+GET  /api/v1/runs/{id}                 запуск + результаты + логи
+GET  /api/v1/publications/export.csv   журнал публикаций в CSV
+POST /api/v1/auth/validate             проверка initData MAX WebApp
+```
+

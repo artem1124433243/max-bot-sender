@@ -3,7 +3,7 @@ import { useNow } from '@/shared/hooks/useNow';
 import { formatDateTime } from '@/shared/lib/date';
 import styles from './Topbar.module.css';
 
-const A = '/design';
+const A = `${import.meta.env.BASE_URL}design`;
 
 interface TopbarProps {
   title: string;

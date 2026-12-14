@@ -10,7 +10,7 @@ import { humanizeError, shortText } from '@/entities/publication';
 import { ROUTES } from '@/shared/lib/routes';
 import styles from './JournalPage.module.css';
 
-const A = '/design';
+const A = `${import.meta.env.BASE_URL}design`;
 
 const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 

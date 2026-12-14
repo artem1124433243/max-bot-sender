@@ -11,7 +11,7 @@ import { useDashboard } from '@/entities/dashboard';
 import { mapBackendRun } from '@/entities/run';
 import styles from './DashboardPage.module.css';
 
-const A = '/design';
+const A = `${import.meta.env.BASE_URL}design`;
 
 const PLAN_BADGES: Record<string, { label: string; tone: 'success' | 'danger' | 'info' }> = {
   actual: { label: 'Актуален', tone: 'success' },
