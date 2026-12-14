@@ -8,7 +8,6 @@ from maxapi.types import (
     BotCommand,
     ButtonsPayload,
     CallbackButton,
-    LinkButton,
     RequestContactButton,
 )
 
@@ -56,20 +55,20 @@ def _menu_buttons(user: dict, with_contact: bool = False):
             CallbackButton(text="📅 Контент-план", payload="plan"),
             CallbackButton(text="📓 Журнал", payload="journal"),
         ],
-        [
-            CallbackButton(text="🔑 Мой токен", payload="token"),
-            CallbackButton(text="♻️ Сбросить токен", payload="reset_token"),
-        ],
+        [CallbackButton(text="🖥 Панель", payload="panel")],
         [CallbackButton(text="🔌 Проверить каналы", payload="verify")],
     ]
     if user.get("role") == "chief_admin":
         rows.append([CallbackButton(text="🆔 ID каналов", payload="channels")])
-    url = _panel_url(user.get("token") or "")
-    if url:
-        rows.append([LinkButton(text="🖥 Открыть панель", url=url)])
     if with_contact:
         rows.append([RequestContactButton(text="📱 Подтвердить телефон")])
     return ButtonsPayload(buttons=rows).pack()
+
+
+def _panel_buttons():
+    return ButtonsPayload(
+        buttons=[[CallbackButton(text="♻️ Сбросить токен", payload="reset_token")]]
+    ).pack()
 
 
 def _contact_buttons():
@@ -88,7 +87,6 @@ def _menu_text(user: dict) -> str:
         "/run — запустить рассылку",
         "/plan — контент-план",
         "/journal — последние публикации",
-        "/token — мой токен",
     ]
     if role == "chief_admin":
         lines.append("/channels — ID каналов и каналы, найденные ботом")
@@ -151,13 +149,21 @@ def _channels_text() -> str:
     return "\n".join(lines)
 
 
-def _token_text(user: dict) -> str:
-    lines = ["🔑 Ваш персональный токен:", user.get("token") or "—", ""]
+def _panel_text(user: dict) -> str:
     url = _panel_url(user.get("token") or "")
+    lines = [
+        "🖥 Панель управления",
+        "",
+        "Ссылка на панель:",
+    ]
     if url:
-        lines.append(f"Вход в панель: {url}")
-    lines.append("Никому не передавайте токен. Сбросить — кнопкой «Сбросить токен».")
+        lines.append(url)
+    else:
+        lines.append("не настроена")
+    lines.append("")
+    lines.append("Никому не передавайте ссылку: она открывает личный доступ.")
     return "\n".join(lines)
+
 
 
 def _status_text(owner_id: int) -> str:
@@ -209,7 +215,7 @@ def _plan_text(owner_id: int) -> str:
             title = item["title"]
             if len(title) > 60:
                 title = title[:57] + "…"
-            lines.append(f"• {item['publish_date']} — {title}")
+            lines.append(f"• {item['publish_date']} {item.get('time', '')} — {title}")
         if len(items) > 6:
             lines.append(f"…и ещё {len(items) - 6}")
     return "\n".join(lines)
@@ -339,13 +345,13 @@ async def _dispatch(payload: str, user: dict) -> str:
         if user.get("role") != "chief_admin":
             return _menu_text(user)
         return _channels_text()
-    if payload == "token":
-        return _token_text(user)
+    if payload == "panel":
+        return _panel_text(user)
     if payload == "reset_token":
         fresh = storage.reset_user_token(
             user["user_id"], user.get("first_name") or "", user.get("username") or ""
         )
-        return _token_text(fresh)
+        return _panel_text(fresh)
     return _menu_text(user)
 
 
@@ -440,7 +446,7 @@ def build_dispatcher() -> Dispatcher:
                         )
                         return
                     await event.send(
-                        f"Аккаунт MAX привязан.\n\n{_token_text(bound)}",
+                        "Аккаунт MAX привязан.",
                         attachments=[_menu_buttons(bound)],
                     )
                     return
@@ -457,8 +463,6 @@ def build_dispatcher() -> Dispatcher:
             payload = "plan"
         elif command == "/journal":
             payload = "journal"
-        elif command == "/token":
-            payload = "token"
         elif command == "/channels" and record.get("role") == "chief_admin":
             payload = "channels"
         else:
@@ -484,12 +488,14 @@ def build_dispatcher() -> Dispatcher:
         payload = event.callback.payload or ""
         if await _handle_login_callback(payload, user_id, event):
             return
+        panel_action = payload in ("panel", "reset_token")
         try:
             answer = await _dispatch(payload, record)
         except Exception as exc:
             logger.exception("Ошибка кнопки бота")
             answer = f"Не удалось выполнить действие: {exc}"
-        await event.answer(new_text=answer, attachments=[_menu_buttons(record)])
+        attachments = [_panel_buttons()] if panel_action else [_menu_buttons(record)]
+        await event.answer(new_text=answer, attachments=attachments)
 
     @dp.errors()
     async def on_error(event):
@@ -518,7 +524,6 @@ async def start_bot_menu() -> None:
             BotCommand(name="run", description="Запустить рассылку"),
             BotCommand(name="plan", description="Контент-план"),
             BotCommand(name="journal", description="Журнал публикаций"),
-            BotCommand(name="token", description="Мой токен"),
             BotCommand(name="channels", description="ID каналов"),
         )
     except Exception:

@@ -47,8 +47,8 @@ export function LoginPage() {
           <form className={styles.form} onSubmit={submit}>
             <h1 className={styles.title}>Вход в панель</h1>
             <p className={styles.text}>
-              Введите персональный токен. Его можно получить в боте командой /token или кнопкой
-              «Мой токен».
+              Введите персональный токен. Ссылку на вход можно получить в боте кнопкой
+              «Панель».
             </p>
             <label className={styles.field}>
               <span>Токен</span>

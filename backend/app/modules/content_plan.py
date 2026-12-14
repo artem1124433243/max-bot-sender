@@ -19,6 +19,44 @@ def parse_date(value: str) -> Optional[date]:
     return None
 
 
+def parse_publish_value(value: str) -> Optional[str]:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    if len(text) == 10:
+        parsed = parse_date(text)
+        return parsed.isoformat() if parsed else None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "")).strftime("%Y-%m-%dT%H:%M")
+    except ValueError:
+        return None
+
+
+def parse_cell_value(value) -> Optional[str]:
+    if isinstance(value, datetime):
+        if value.hour == 0 and value.minute == 0 and value.second == 0:
+            return value.date().isoformat()
+        return value.strftime("%Y-%m-%dT%H:%M")
+    if isinstance(value, date):
+        return value.isoformat()
+    text = str(value or "").strip()
+    if not text:
+        return None
+    for fmt in ("%d.%m.%Y %H:%M", "%d.%m.%Y %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"):
+        try:
+            parsed_dt = datetime.strptime(text, fmt)
+            if parsed_dt.hour == 0 and parsed_dt.minute == 0 and parsed_dt.second == 0:
+                return parsed_dt.date().isoformat()
+            return parsed_dt.strftime("%Y-%m-%dT%H:%M")
+        except ValueError:
+            pass
+    parsed = parse_publish_value(text)
+    if parsed is not None:
+        return parsed
+    parsed_date = parse_date(text)
+    return parsed_date.isoformat() if parsed_date else None
+
+
 def _read_rows(path: Path) -> list:
     if path.suffix.lower() == ".xlsx":
         from openpyxl import load_workbook
@@ -57,19 +95,20 @@ def load_plan(owner_id: int, path: Optional[Path] = None, today: Optional[date] 
     errors = []
     for line, row in enumerate(rows[1:], start=2):
         values = {name: str(row[cols[name]]).strip() if cols[name] < len(row) else "" for name in COLUMNS}
+        raw_date = row[cols["дата"]] if cols["дата"] < len(row) else ""
 
         if not all(values.values()):
             errors.append({"line": line, "empty_fields": [name for name in COLUMNS if not values[name]]})
             continue
 
-        item_date = parse_date(values["дата"])
-        if item_date is None:
+        publish_value = parse_cell_value(raw_date)
+        if publish_value is None:
             errors.append({"line": line, "invalid_date": values["дата"]})
             continue
 
         items.append(
             {
-                "publish_date": item_date.isoformat(),
+                "publish_date": publish_value,
                 "title": values["заголовок"],
                 "content": values["текст"],
             }
@@ -82,8 +121,8 @@ def load_plan(owner_id: int, path: Optional[Path] = None, today: Optional[date] 
             "details": {"rows_with_errors": errors[:20]},
         }
 
-    period_start = min(item["publish_date"] for item in items)
-    period_end = max(item["publish_date"] for item in items)
+    period_start = min(item["publish_date"][:10] for item in items)
+    period_end = max(item["publish_date"][:10] for item in items)
     if not (period_start <= today.isoformat() <= period_end):
         return {
             "status": "outdated",
@@ -149,7 +188,7 @@ def get_material_for_date(
     if item_id:
         item = storage.get_plan_item(owner_id, item_id)
         if item is not None:
-            target = item["publish_date"]
+            target = str(item["publish_date"])[:10]
     if item is None:
         items = storage.get_plan_items(owner_id, target)
         if items:
@@ -157,13 +196,23 @@ def get_material_for_date(
 
     if item is not None:
         decode_item(item)
+        raw_publish = str(item["publish_date"])
+        if "T" in raw_publish:
+            publish_at = raw_publish
+        else:
+            from ..config import get_settings
+
+            schedule = get_settings().schedule
+            publish_at = raw_publish + f"T{schedule.hour:02d}:{schedule.minute:02d}"
         return {
             "status": "ready",
             "message": "Материал на дату найден",
             "item_id": item["id"],
             "title": item["title"],
             "content": item["content"],
-            "publish_date": target,
+            "publish_date": raw_publish[:10],
+            "publish_at": publish_at,
+            "time": publish_at[11:16],
             "channel_ids": item["channel_ids"],
             "image": item.get("image") or "",
             "image_name": item.get("image_name") or "",

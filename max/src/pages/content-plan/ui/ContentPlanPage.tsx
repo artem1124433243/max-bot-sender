@@ -66,6 +66,10 @@ function todayIso(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+function defaultPublishAt(): string {
+  return `${todayIso()}T09:00`;
+}
+
 function parseIso(value: string): Date {
   const [year, month, day] = value.split('-').map(Number);
   return new Date(year, month - 1, day);
@@ -145,7 +149,7 @@ export function ContentPlanPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [form, setForm] = useState<EditorForm>({
-    publish_date: todayIso(),
+    publish_date: defaultPublishAt(),
     title: '',
     content: '',
     channel_ids: [],
@@ -190,7 +194,7 @@ export function ContentPlanPage() {
     setEditing(null);
     setSaveError(null);
     setForm({
-      publish_date: todayIso(),
+      publish_date: defaultPublishAt(),
       title: '',
       content: '',
       channel_ids: activeChannels(channels),
@@ -204,7 +208,7 @@ export function ContentPlanPage() {
     setEditing(item);
     setSaveError(null);
     setForm({
-      publish_date: item.publish_date,
+      publish_date: item.publish_at ?? `${item.publish_date}T${item.time ?? '09:00'}`,
       title: item.title,
       content: item.content,
       channel_ids: item.channel_ids.length ? item.channel_ids : activeChannels(channels),
@@ -491,14 +495,15 @@ export function ContentPlanPage() {
 
             <div className={styles.modalGrid}>
               <label className={styles.field}>
-                <span>Дата публикации</span>
+                <span>Дата и время публикации</span>
                 <input
-                  type="date"
+                  type="datetime-local"
+                  step={60}
                   required
                   value={form.publish_date}
                   onChange={(event) => setForm({ ...form, publish_date: event.target.value })}
                 />
-                <small className={styles.hint}>Выберите дату, когда материал должен выйти</small>
+                <small className={styles.hint}>Выберите дату и время, когда материал должен выйти</small>
               </label>
               <label className={styles.field}>
                 <span>Заголовок</span>

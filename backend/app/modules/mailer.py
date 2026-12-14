@@ -50,8 +50,13 @@ def send_email(subject: str, body: str, attachment: str = "") -> dict:
         )
 
     try:
-        with smtplib.SMTP(settings.host, settings.port, timeout=30) as server:
-            server.starttls()
+        if settings.port == 465:
+            server_ctx = smtplib.SMTP_SSL(settings.host, settings.port, timeout=30)
+        else:
+            server_ctx = smtplib.SMTP(settings.host, settings.port, timeout=30)
+        with server_ctx as server:
+            if settings.port != 465:
+                server.starttls()
             if settings.username:
                 server.login(settings.username, settings.password.get_secret_value())
             server.send_message(message)

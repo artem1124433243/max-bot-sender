@@ -673,8 +673,8 @@ def _recalc_plan_period(plan_id: int) -> None:
     _execute(
         """
         UPDATE content_plans
-        SET period_start = COALESCE((SELECT MIN(publish_date) FROM content_plan_items WHERE plan_id = ?), period_start),
-            period_end = COALESCE((SELECT MAX(publish_date) FROM content_plan_items WHERE plan_id = ?), period_end)
+        SET period_start = COALESCE((SELECT MIN(substr(publish_date, 1, 10)) FROM content_plan_items WHERE plan_id = ?), period_start),
+            period_end = COALESCE((SELECT MAX(substr(publish_date, 1, 10)) FROM content_plan_items WHERE plan_id = ?), period_end)
         WHERE id = ?
         """,
         (plan_id, plan_id, plan_id),
@@ -723,7 +723,7 @@ def add_plan_item(
                 period_end = MAX(period_end, ?)
             WHERE id = ? AND owner_id = ?
             """,
-            (publish_date, publish_date, plan_id, owner_id),
+            (str(publish_date)[:10], str(publish_date)[:10], plan_id, owner_id),
         )
         conn.commit()
         return cursor.lastrowid
@@ -792,6 +792,32 @@ def get_active_plan(owner_id: int) -> Optional[dict]:
     )
 
 
+def list_due_plan_items(
+    owner_id: int, today: str, now_hhmm: str, default_hhmm: str = "09:00"
+) -> list:
+    return _query(
+        """
+        SELECT items.*
+        FROM content_plan_items AS items
+        JOIN content_plans AS plans ON plans.id = items.plan_id
+        WHERE plans.owner_id = ? AND plans.is_active = 1
+          AND substr(items.publish_date, 1, 10) <= ?
+          AND (
+              substr(items.publish_date, 1, 10) < ?
+              OR (length(items.publish_date) > 10 AND substr(items.publish_date, 12, 5) <= ?)
+              OR (length(items.publish_date) = 10 AND ? <= ?)
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM publications
+              WHERE publications.item_id = items.id
+                AND substr(publications.publish_date, 1, 10) = substr(items.publish_date, 1, 10)
+          )
+        ORDER BY items.publish_date, items.id
+        """,
+        (owner_id, today, today, now_hhmm, default_hhmm, now_hhmm),
+    )
+
+
 def list_plan_items_with_stats(plan_id: int) -> list:
     return _query(
         """
@@ -835,8 +861,8 @@ def get_plan_items(owner_id: int, publish_date: str) -> list:
         SELECT items.*
         FROM content_plan_items AS items
         JOIN content_plans AS plans ON plans.id = items.plan_id
-        WHERE plans.owner_id = ? AND plans.is_active = 1 AND items.publish_date = ?
-        ORDER BY items.id
+        WHERE plans.owner_id = ? AND plans.is_active = 1 AND substr(items.publish_date, 1, 10) = ?
+        ORDER BY items.publish_date, items.id
         """,
         (owner_id, publish_date),
     )

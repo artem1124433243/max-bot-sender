@@ -51,8 +51,8 @@ def plan_info(plan: Optional[dict]) -> dict:
             "note": "Контент-план не загружен",
         }
 
-    start = date.fromisoformat(plan["period_start"])
-    end = date.fromisoformat(plan["period_end"])
+    start = date.fromisoformat(str(plan["period_start"])[:10])
+    end = date.fromisoformat(str(plan["period_end"])[:10])
     today = date.today()
 
     if end < today:
@@ -148,7 +148,13 @@ def content_plan(owner_id: int, status: Optional[str] = None) -> dict:
     settings = get_settings()
     item_time = f"{settings.schedule.hour:02d}:{settings.schedule.minute:02d}"
     for item in items:
-        item["time"] = item_time
+        raw_publish = str(item.get("publish_date") or "")
+        if "T" in raw_publish:
+            item["time"] = raw_publish.split("T", 1)[1][:5]
+            item["publish_date"] = raw_publish[:10]
+        else:
+            item["time"] = item_time
+        item["publish_at"] = raw_publish if "T" in raw_publish else f"{raw_publish}T{item['time']}"
         if item["publications_failed"]:
             item["status"] = "failed"
         elif item["publications_sent"]:

@@ -31,3 +31,13 @@ async def run_daily(hour: int, minute: int, job) -> None:
             await job()
         except Exception:
             logger.exception("Ошибка планового запуска робота")
+
+
+async def run_due(job, interval: int = 30) -> None:
+    logger.info("Проверка сроков публикации каждые %s сек.", interval)
+    while True:
+        try:
+            await job()
+        except Exception:
+            logger.exception("Ошибка проверки сроков публикации")
+        await asyncio.sleep(interval)

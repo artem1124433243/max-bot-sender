@@ -16,6 +16,7 @@ export interface PlanItem {
   id: number;
   plan_id: number;
   publish_date: string;
+  publish_at?: string;
   time?: string;
   title: string;
   content: string;

@@ -44,7 +44,7 @@ async def publish_for_date(
         return material
 
     if material.get("publish_date"):
-        target = material["publish_date"]
+        target = str(material["publish_date"])[:10]
 
     channels = (
         storage.channels_by_ids_for_owner(owner_id, channel_ids)

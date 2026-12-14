@@ -2,7 +2,8 @@ import asyncio
 import logging
 import re
 from contextlib import asynccontextmanager
-from datetime import date as date_cls
+from datetime import date as date_cls, datetime
+from zoneinfo import ZoneInfo
 from typing import Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -27,10 +28,10 @@ from .modules.channels import (
     promote_discovered,
     toggle_channel,
 )
-from .modules.content_plan import decode_item, get_material_for_date, load_plan, parse_channel_ids
+from .modules.content_plan import decode_item, get_material_for_date, load_plan, parse_channel_ids, parse_publish_value
 from .modules.mailer import notify_plan, notify_publication
 from .modules.publications import publish_for_date
-from .modules.schedule import next_run_at, run_daily
+from .modules.schedule import next_run_at, run_daily, run_due
 from .modules.uploads import image_path, save_image
 
 settings = get_settings()
@@ -173,6 +174,40 @@ async def require_chief(request: Request) -> dict:
     return auth.require_chief(request)
 
 
+_due_lock = asyncio.Lock()
+
+
+async def due_job() -> None:
+    if _due_lock.locked():
+        return
+    async with _due_lock:
+        await _due_job()
+
+
+async def _due_job() -> None:
+    owners = storage.list_users()
+    now = datetime.now(ZoneInfo(settings.app.timezone))
+    today = now.date().isoformat()
+    default_time = f"{settings.schedule.hour:02d}:{settings.schedule.minute:02d}"
+    for user in owners:
+        if not user.get("has_access"):
+            continue
+        if not storage.list_channels_for_owner(user["id"], active_only=True):
+            continue
+        for item in storage.list_due_plan_items(
+            user["id"], today, now.strftime("%H:%M"), default_time
+        ):
+            result = await publish_for_date(user["id"], item_id=item["id"])
+            logger.info(
+                "Плановая публикация owner=%s item=%s: %s",
+                user["id"],
+                item["id"],
+                result.get("status"),
+            )
+            if result.get("status") not in ("no_material",):
+                await asyncio.to_thread(notify_publication, result)
+
+
 async def daily_job() -> None:
     owners = storage.list_users()
     for user in owners:
@@ -188,9 +223,7 @@ async def lifespan(_: FastAPI):
     storage.init_storage()
     task = None
     if settings.schedule.enabled:
-        task = asyncio.create_task(
-            run_daily(settings.schedule.hour, settings.schedule.minute, daily_job)
-        )
+        task = asyncio.create_task(run_due(due_job))
     await start_bot_menu()
     yield
     if task is not None:
@@ -404,10 +437,9 @@ async def plans_current(request: Request, status: Optional[str] = Query(default=
 @app.post("/api/v1/plans/items")
 async def plans_add_item(payload: PlanItemPayload, request: Request) -> dict:
     user = auth.request_user(request)
-    try:
-        date_cls.fromisoformat(payload.publish_date)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Некорректная дата") from exc
+    publish_value = parse_publish_value(payload.publish_date)
+    if publish_value is None:
+        raise HTTPException(status_code=400, detail="Некорректная дата и время")
     if not payload.title.strip() or not payload.content.strip():
         raise HTTPException(status_code=400, detail="Заполните заголовок и текст")
 
@@ -422,13 +454,13 @@ async def plans_add_item(payload: PlanItemPayload, request: Request) -> dict:
             raise HTTPException(status_code=400, detail="Некорректное изображение")
         image_name = saved["name"]
 
-    period = payload.publish_date
+    period = publish_value[:10]
     plan_id = storage.ensure_plan(user["id"], period, period)
     try:
         item_id = storage.add_plan_item(
             user["id"],
             plan_id,
-            payload.publish_date,
+            publish_value,
             payload.title.strip(),
             payload.content.strip(),
             channel_ids,
@@ -445,10 +477,9 @@ async def plans_add_item(payload: PlanItemPayload, request: Request) -> dict:
 @app.put("/api/v1/plans/items/{item_id}")
 async def plans_update_item(item_id: int, payload: PlanItemUpdatePayload, request: Request) -> dict:
     user = auth.request_user(request)
-    try:
-        date_cls.fromisoformat(payload.publish_date)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Некорректная дата") from exc
+    publish_value = parse_publish_value(payload.publish_date)
+    if publish_value is None:
+        raise HTTPException(status_code=400, detail="Некорректная дата и время")
     if not payload.title.strip() or not payload.content.strip():
         raise HTTPException(status_code=400, detail="Заполните заголовок и текст")
     current = storage.get_plan_item(user["id"], item_id)
@@ -480,7 +511,7 @@ async def plans_update_item(item_id: int, payload: PlanItemUpdatePayload, reques
         item = storage.update_plan_item(
             user["id"],
             item_id,
-            payload.publish_date,
+            publish_value,
             payload.title.strip(),
             payload.content.strip(),
             channel_ids,
@@ -526,9 +557,13 @@ async def plans_material(
     item_id: Optional[int] = Query(default=None),
 ) -> dict:
     user = auth.request_user(request)
-    return get_material_for_date(
-        user["id"], date_cls.fromisoformat(date) if date else None, item_id=item_id
-    )
+    parsed_date = None
+    if date:
+        publish_value = parse_publish_value(date)
+        if publish_value is None:
+            raise HTTPException(status_code=400, detail="Некорректная дата и время")
+        parsed_date = date_cls.fromisoformat(publish_value[:10])
+    return get_material_for_date(user["id"], parsed_date, item_id=item_id)
 
 
 @app.get("/api/v1/publications")
@@ -566,9 +601,15 @@ async def publications_run(
     item_id: Optional[int] = Query(default=None),
 ) -> dict:
     user = auth.request_user(request)
+    parsed_date = None
+    if date:
+        publish_value = parse_publish_value(date)
+        if publish_value is None:
+            raise HTTPException(status_code=400, detail="Некорректная дата и время")
+        parsed_date = date_cls.fromisoformat(publish_value[:10])
     result = await publish_for_date(
         user["id"],
-        date_cls.fromisoformat(date) if date else None,
+        parsed_date,
         channel_ids=parse_channel_ids(channel_ids),
         item_id=item_id,
     )
@@ -587,7 +628,7 @@ async def plan_item_run(item_id: int, request: Request) -> dict:
     channel_ids = current.get("channel_ids")
     result = await publish_for_date(
         user["id"],
-        date_cls.fromisoformat(item["publish_date"]),
+        date_cls.fromisoformat(str(item["publish_date"])[:10]),
         channel_ids=parse_channel_ids(channel_ids) if channel_ids else [],
         item_id=item_id,
     )
