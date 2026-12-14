@@ -19,10 +19,22 @@ export interface PlanItem {
   time?: string;
   title: string;
   content: string;
+  channel_ids: number[];
+  image: string;
+  image_name: string;
   publications_total: number;
   publications_sent: number | null;
   publications_failed: number | null;
   status: PlanItemStatus;
+}
+
+export interface Channel {
+  id: number;
+  title: string;
+  max_chat_id: string;
+  organization: string | null;
+  curator_email: string | null;
+  is_active: number;
 }
 
 export interface ContentPlanSummary {
@@ -36,5 +48,6 @@ export interface ContentPlanSummary {
 export interface ContentPlanData {
   plan: PlanInfo;
   items: PlanItem[];
+  channels: Channel[];
   summary: ContentPlanSummary;
 }

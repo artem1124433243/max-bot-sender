@@ -422,8 +422,28 @@
   white-space: nowrap;
 }
 
+.moreMenu button {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font-family: inherit;
+  font-size: 17px;
+  color: #142243;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.moreMenu button:hover,
 .moreMenu a:hover {
   background: #eef3fa;
+}
+
+.moreMenu .dangerItem {
+  color: #b02a3c;
 }
 
 .state {
@@ -447,7 +467,9 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
-  width: min(520px, 100%);
+  width: min(760px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
   padding: 28px;
   border-radius: 21px;
   background: #ffffff;
@@ -489,6 +511,127 @@
   margin: 0;
   font-size: 16px;
   color: #b02a3c;
+}
+
+.notice {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #e8f0ff;
+  font-size: 16px;
+  color: #2b4f9e;
+}
+
+.modalGrid {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 16px;
+}
+
+.channelPicker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid #cddcec;
+  border-radius: 12px;
+  background: #f8fbff;
+}
+
+.channelOption {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 2px 8px;
+  align-items: center;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.channelOption:hover {
+  background: #eef4fd;
+}
+
+.channelOption input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.channelOption span {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.channelOption small {
+  grid-column: 2;
+  font-size: 12px;
+  color: #6b7a99;
+}
+
+.channelOptionOff {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.channelActions {
+  display: flex;
+  gap: 8px;
+}
+
+.channelActions button {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #cddcec;
+  border-radius: 8px;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2b3448;
+  cursor: pointer;
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  color: #6b7a99;
+}
+
+.imageRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.imageRow input[type='file'] {
+  width: min(320px, 100%);
+  font-size: 14px;
+}
+
+.imagePreview {
+  display: block;
+  width: 120px;
+  height: 90px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid #cddcec;
+}
+
+.removeImage {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #f0c9cf;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #b02a3c;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .modalActions {
@@ -836,6 +979,11 @@
 
 @media (max-width: 600px) {
   .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modalGrid,
+  .channelPicker {
     grid-template-columns: minmax(0, 1fr);
   }
 

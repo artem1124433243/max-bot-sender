@@ -9,6 +9,7 @@ import {
 } from '@/shared/lib/filters';
 import type { PeriodValue, StatusValue } from '@/shared/lib/filters';
 import { ROUTES } from '@/shared/lib/routes';
+import { withToken } from '@/shared/auth/session';
 import styles from './RunsFilters.module.css';
 
 function buildQuery(basePath: string, period: PeriodValue, status: StatusValue): string {
@@ -85,10 +86,10 @@ export function RunsFilters({ basePath = ROUTES.runs }: RunsFiltersProps) {
         <span>Поиск по дате или номеру</span>
       </Link>
 
-      <Link to={ROUTES.journalExport} className={styles.export} download>
+      <a href={withToken(ROUTES.journalExport)} className={styles.export} download>
         <img src={`${import.meta.env.BASE_URL}design/icon-journal.svg`} alt="" width={27} height={22} />
         Скачать журнал
-      </Link>
+      </a>
     </div>
   );
 }

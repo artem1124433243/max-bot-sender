@@ -11,6 +11,13 @@
   height: 100dvh;
 }
 
+@media (min-width: 901px) {
+  .sidebar {
+    height: calc(100vh / 0.9) !important;
+    height: calc(100dvh / 0.9) !important;
+  }
+}
+
 .brand {
   padding: 36px 0 0 4px;
 }

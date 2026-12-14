@@ -5,6 +5,7 @@ import { Topbar } from '@/widgets/topbar';
 import { Badge } from '@/shared/ui/Badge/Badge';
 import { IconArrowRight, IconChevronRight } from '@/shared/ui/icons';
 import { ROUTES } from '@/shared/lib/routes';
+import { withToken } from '@/shared/auth/session';
 import { ROBOT_STATES, ROBOT_STATE_KEYS, parseRobotState } from '@/entities/robot';
 import type { RobotState } from '@/entities/robot';
 import { useDashboard } from '@/entities/dashboard';
@@ -277,7 +278,7 @@ export function DashboardPage() {
                   {journal?.publications ?? 0} записей
                 </div>
               </div>
-              <a href={ROUTES.journalExport} className={styles.download} download>
+              <a href={withToken(ROUTES.journalExport)} className={styles.download} download>
                 <img src={`${A}/icon-download.svg`} alt="" width={37} height={29} />
                 Скачать файл
               </a>

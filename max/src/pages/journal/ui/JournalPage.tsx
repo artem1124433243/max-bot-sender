@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { Sidebar } from '@/widgets/sidebar';
 import { Topbar } from '@/widgets/topbar';
 import { Badge } from '@/shared/ui/Badge/Badge';
@@ -8,6 +8,7 @@ import { JournalFilter, parseJournalFilter } from '@/features/journal-filter';
 import { parseBackendDate } from '@/entities/run';
 import { humanizeError, shortText } from '@/entities/publication';
 import { ROUTES } from '@/shared/lib/routes';
+import { withToken } from '@/shared/auth/session';
 import styles from './JournalPage.module.css';
 
 const A = `${import.meta.env.BASE_URL}design`;
@@ -122,10 +123,10 @@ export function JournalPage() {
         )}
 
         {!isError && !isLoading && (
-          <Link to={ROUTES.journalExport} className={styles.download} download>
+          <a href={withToken(ROUTES.journalExport)} className={styles.download} download>
             <img src={`${A}/icon-download.svg`} alt="" width={37} height={29} />
             Скачать журнал
-          </Link>
+          </a>
         )}
       </main>
     </div>

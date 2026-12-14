@@ -20,8 +20,12 @@ class AppSettings(BaseModel):
     env: str = "local"
     debug: bool = False
     timezone: str = "Asia/Yekaterinburg"
-    require_auth: bool = False
+    require_auth: bool = True
     public_url: str = ""
+    max_confirmation: bool = True
+    chief_admin_phone: str = "+79965920469"
+    chief_admin_token: str = ""
+    chief_admin_user_id: int | None = None
 
 
 class ApiSettings(BaseModel):
@@ -86,7 +90,11 @@ class Settings(BaseSettings):
 
     def public_dump(self) -> dict:
         data = self.model_dump(mode="json")
-        for section, field_name in (("max_api", "bot_token"), ("mail", "password")):
+        for section, field_name in (
+            ("max_api", "bot_token"),
+            ("mail", "password"),
+            ("app", "chief_admin_token"),
+        ):
             if data[section][field_name]:
                 data[section][field_name] = "***"
         return data

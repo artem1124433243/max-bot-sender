@@ -1,4 +1,5 @@
 export type {
+  Channel,
   ContentPlanData,
   ContentPlanSummary,
   PlanInfo,

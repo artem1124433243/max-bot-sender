@@ -7,6 +7,7 @@ from typing import Optional
 
 from .. import storage
 from ..config import get_settings
+from .content_plan import decode_item
 from .schedule import next_run_at
 
 MONTHS = [
@@ -74,13 +75,13 @@ def plan_info(plan: Optional[dict]) -> dict:
     }
 
 
-def dashboard() -> dict:
+def dashboard(owner_id: int) -> dict:
     settings = get_settings()
-    runs = storage.list_runs(limit=5)
+    runs = storage.list_runs(owner_id, limit=5)
     last_run = runs[0] if runs else None
     prev_run = runs[1] if len(runs) > 1 else None
 
-    plan = storage.get_active_plan()
+    plan = storage.get_active_plan(owner_id)
     info = plan_info(plan)
     if plan is not None:
         items = storage.list_plan_items_with_stats(plan["id"])
@@ -96,7 +97,7 @@ def dashboard() -> dict:
         robot_state = "waiting"
 
     journal_date = last_run["started_at"][:10] if last_run else None
-    journal_stats = storage.publications_stats(journal_date) if journal_date else {
+    journal_stats = storage.publications_stats(owner_id, journal_date) if journal_date else {
         "total": 0,
         "sent": 0,
         "failed": 0,
@@ -121,18 +122,19 @@ def dashboard() -> dict:
             "updated_at": last_run["finished_at"] if last_run else None,
             "publications": journal_stats["total"],
         },
-        "publications": storage.publications_stats(today),
+        "publications": storage.publications_stats(owner_id, today),
         "recent_runs": runs,
     }
 
 
-def content_plan(status: Optional[str] = None) -> dict:
-    plan = storage.get_active_plan()
+def content_plan(owner_id: int, status: Optional[str] = None) -> dict:
+    plan = storage.get_active_plan(owner_id)
     info = plan_info(plan)
     if plan is None:
         return {
             "plan": info,
             "items": [],
+            "channels": storage.list_channels(active_only=False),
             "summary": {
                 "items": 0,
                 "channels": storage.count_channels(),
@@ -142,7 +144,7 @@ def content_plan(status: Optional[str] = None) -> dict:
             },
         }
 
-    items = storage.list_plan_items_with_stats(plan["id"])
+    items = [decode_item(item) for item in storage.list_plan_items_with_stats(plan["id"])]
     settings = get_settings()
     item_time = f"{settings.schedule.hour:02d}:{settings.schedule.minute:02d}"
     for item in items:
@@ -161,6 +163,7 @@ def content_plan(status: Optional[str] = None) -> dict:
     return {
         "plan": info,
         "items": items,
+        "channels": storage.list_channels(active_only=False),
         "summary": {
             "items": len(all_items),
             "channels": storage.count_channels(),
@@ -172,12 +175,14 @@ def content_plan(status: Optional[str] = None) -> dict:
 
 
 def publications(
+    owner_id: int,
     publish_date: Optional[str] = None,
     channel_id: Optional[int] = None,
     status: Optional[str] = None,
     limit: int = 100,
 ) -> list:
     return storage.list_publications(
+        owner_id=owner_id,
         publish_date=publish_date,
         channel_id=channel_id,
         status=status,
@@ -185,10 +190,16 @@ def publications(
     )
 
 
-def export_csv(publish_date: Optional[str] = None, status: Optional[str] = None) -> str:
-    rows = storage.list_publications(publish_date=publish_date, status=status, limit=10000)
+def export_csv(
+    owner_id: int,
+    publish_date: Optional[str] = None,
+    status: Optional[str] = None,
+) -> str:
+    rows = storage.list_publications(
+        owner_id=owner_id, publish_date=publish_date, status=status, limit=10000
+    )
     buffer = io.StringIO()
-    writer = csv.writer(buffer, delimiter=";")
+    writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
     writer.writerow(["Дата", "Канал", "Материал", "Статус", "Ошибка", "Отправлено"])
     for row in rows:
         writer.writerow(
@@ -204,11 +215,12 @@ def export_csv(publish_date: Optional[str] = None, status: Optional[str] = None)
     return "\ufeff" + buffer.getvalue()
 
 
-def save_journal_file(path: Optional[Path] = None) -> str:
-    target = Path(path or get_settings().journal.path)
+def save_journal_file(owner_id: int, path: Optional[Path] = None) -> str:
+    base = Path(path or get_settings().journal.path)
+    target = base if owner_id == 0 else base.with_name(f"journal-{owner_id}{base.suffix}")
     target.parent.mkdir(parents=True, exist_ok=True)
     temp = target.with_name(target.name + ".tmp")
-    temp.write_text(export_csv(), encoding="utf-8", newline="")
+    temp.write_text(export_csv(owner_id), encoding="utf-8", newline="")
     os.replace(temp, target)
     return str(target)
 
@@ -251,16 +263,19 @@ def _build_logs(run: dict, results: list) -> list:
 
 
 def runs(
+    owner_id: int,
     limit: int = 50,
     period_days: Optional[int] = None,
     status: Optional[str] = None,
     query: Optional[str] = None,
 ) -> list:
-    return storage.list_runs(limit=limit, period_days=period_days, status=status, query=query)
+    return storage.list_runs(
+        owner_id, limit=limit, period_days=period_days, status=status, query=query
+    )
 
 
-def run_details(run_id: int) -> Optional[dict]:
-    data = storage.get_run(run_id)
+def run_details(owner_id: int, run_id: int) -> Optional[dict]:
+    data = storage.get_run(owner_id, run_id)
     if data is None:
         return None
     data["results"] = storage.list_run_results(run_id)

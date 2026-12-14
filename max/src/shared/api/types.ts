@@ -15,10 +15,10 @@ export interface ApiClientOptions {
   /** Таймаут запроса, мс. */
   timeout?: number;
   /**
-   * Возвращает initData (строка с подписью) для авторизации запросов.
-   * Если функция не передана, заголовок X-Init-Data не добавляется.
+   * Возвращает персональный токен для авторизации запросов.
+   * Если функция не передана, используется токен из localStorage.
    */
-  getInitData?: () => string | undefined;
+  getToken?: () => string | undefined;
   /** Дополнительная предобработка каждого запроса (напр., кастомные заголовки). */
   onRequest?: (config: Parameters<AxiosInstance['request']>[0], instance: AxiosInstance) => void;
   /** Вызывается при любой ошибке. */

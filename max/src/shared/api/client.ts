@@ -1,6 +1,7 @@
 import axios from 'axios';
 import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 import type { ApiClientOptions } from './types';
+import { getStoredToken } from '@/shared/auth/session';
 
 export type ApiErrorStatus = 'unauthorized' | 'timeout' | 'network' | 'server' | 'client' | 'unknown';
 
@@ -40,13 +41,17 @@ export function toApiError(error: unknown): ApiError {
     }
 
     const { status, data } = error.response;
-    const body = data as { detail?: unknown; message?: unknown } | undefined;
+    const body = data as
+      | { detail?: unknown; message?: unknown; error?: { message?: unknown } }
+      | undefined;
     const detail =
       typeof body?.detail === 'string'
         ? body.detail
         : typeof body?.message === 'string'
           ? body.message
-          : `Ошибка запроса: ${status}`;
+          : typeof body?.error?.message === 'string'
+            ? body.error.message
+            : `Ошибка запроса: ${status}`;
 
     return new ApiError(status, detail, errorKind(status));
   }
@@ -68,12 +73,10 @@ export class ApiClient {
     });
 
     this.http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-      const initData = options.getInitData?.();
-
-      if (initData) {
-        config.headers.set('X-Init-Data', initData);
+      const token = options.getToken?.() ?? getStoredToken();
+      if (token) {
+        config.headers.set('X-Auth-Token', token);
       }
-
       options.onRequest?.(config, this.http);
       return config;
     });
@@ -99,6 +102,16 @@ export class ApiClient {
 
   async post<T>(url: string, data?: unknown): Promise<T> {
     const response = await this.http.post<T>(url, data);
+    return response.data;
+  }
+
+  async put<T>(url: string, data?: unknown): Promise<T> {
+    const response = await this.http.put<T>(url, data);
+    return response.data;
+  }
+
+  async delete<T>(url: string): Promise<T> {
+    const response = await this.http.delete<T>(url);
     return response.data;
   }
 }

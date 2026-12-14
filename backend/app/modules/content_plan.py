@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Optional
 
 from .. import storage
+from .uploads import save_image
 
 COLUMNS = ("дата", "заголовок", "текст")
 
@@ -30,7 +31,7 @@ def _read_rows(path: Path) -> list:
     return [row for row in rows if any(str(cell).strip() for cell in row)]
 
 
-def load_plan(path: Optional[Path] = None, today: Optional[date] = None) -> dict:
+def load_plan(owner_id: int, path: Optional[Path] = None, today: Optional[date] = None) -> dict:
     from ..config import get_settings
 
     path = Path(path or get_settings().plan.path)
@@ -91,6 +92,7 @@ def load_plan(path: Optional[Path] = None, today: Optional[date] = None) -> dict
         }
 
     plan_id = storage.save_content_plan(
+        owner_id=owner_id,
         period_start=period_start,
         period_end=period_end,
         items=items,
@@ -104,12 +106,57 @@ def load_plan(path: Optional[Path] = None, today: Optional[date] = None) -> dict
     }
 
 
-def get_material_for_date(publish_date: Optional[date] = None) -> dict:
+def parse_channel_ids(raw) -> Optional[list]:
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        values = [item.strip() for item in raw.split(",") if item.strip()]
+    elif isinstance(raw, (list, tuple)):
+        values = list(raw)
+    else:
+        return None
+    result = []
+    for value in values:
+        try:
+            number = int(value)
+        except (TypeError, ValueError):
+            continue
+        if number not in result:
+            result.append(number)
+    return result
+
+
+def decode_item(item: dict) -> dict:
+    raw = item.get("channel_ids") or ""
+    item["channel_ids"] = [int(value) for value in str(raw).split(",") if value.strip().isdigit()]
+    return item
+
+
+def save_item_image(data: str, filename: str = "") -> Optional[dict]:
+    if not data:
+        return None
+    return save_image(data, filename)
+
+
+def get_material_for_date(
+    owner_id: int,
+    publish_date: Optional[date] = None,
+    item_id: Optional[int] = None,
+) -> dict:
     target = (publish_date or date.today()).isoformat()
 
-    items = storage.get_plan_items(target)
-    if items:
-        item = items[0]
+    item = None
+    if item_id:
+        item = storage.get_plan_item(owner_id, item_id)
+        if item is not None:
+            target = item["publish_date"]
+    if item is None:
+        items = storage.get_plan_items(owner_id, target)
+        if items:
+            item = items[0]
+
+    if item is not None:
+        decode_item(item)
         return {
             "status": "ready",
             "message": "Материал на дату найден",
@@ -117,9 +164,12 @@ def get_material_for_date(publish_date: Optional[date] = None) -> dict:
             "title": item["title"],
             "content": item["content"],
             "publish_date": target,
+            "channel_ids": item["channel_ids"],
+            "image": item.get("image") or "",
+            "image_name": item.get("image_name") or "",
         }
 
-    plans = storage.list_content_plans()
+    plans = storage.list_content_plans(owner_id)
     if not plans:
         return {"status": "no_plan", "message": "Активный контент-план не загружен", "publish_date": target}
 

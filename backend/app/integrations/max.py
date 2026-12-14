@@ -1,5 +1,7 @@
 from maxapi import Bot
 from maxapi.exceptions import InvalidToken, MaxApiError
+from maxapi.types import InputMediaBuffer
+from maxapi.enums import ParseMode, UploadType
 
 from ..config import get_settings
 
@@ -28,7 +30,7 @@ def to_dict(data) -> dict:
     return data or {}
 
 
-async def api_call(method: str, *args) -> dict:
+async def api_call(method: str, *args, **kwargs) -> dict:
     if get_settings().max_api.transport == "mock":
         answer = mock_answer(method, args)
         if "__error__" in answer:
@@ -40,7 +42,7 @@ async def api_call(method: str, *args) -> dict:
         return {"ok": False, "message": "Токен бота не задан"}
 
     try:
-        return {"ok": True, "data": await getattr(bot, method)(*args)}
+        return {"ok": True, "data": await getattr(bot, method)(*args, **kwargs)}
     except InvalidToken:
         return {"ok": False, "message": "Неверный токен бота"}
     except MaxApiError as exc:
@@ -60,7 +62,69 @@ async def get_membership(chat_id):
 
 
 async def send_message(chat_id, text: str):
-    return await api_call("send_message", int(chat_id), text)
+    return await api_call("send_message", int(chat_id), text=text)
+
+
+async def send_photo(chat_id, text: str, image_path) -> dict:
+    if get_settings().max_api.transport == "mock":
+        return await api_call("send_message", int(chat_id), text=text)
+
+    bot = get_bot()
+    if bot is None:
+        return {"ok": False, "message": "Токен бота не задан"}
+
+    try:
+        media = InputMediaBuffer(
+            buffer=image_path.read_bytes(),
+            filename=image_path.name,
+            type=UploadType.IMAGE,
+        )
+        upload = await bot.upload_media(media)
+        return {
+            "ok": True,
+            "data": await bot.send_message(int(chat_id), text=text, attachments=[upload]),
+        }
+    except InvalidToken:
+        return {"ok": False, "message": "Неверный токен бота"}
+    except MaxApiError as exc:
+        raw = exc.raw if isinstance(exc.raw, dict) else {}
+        message = str(raw.get("message") or f"HTTP {exc.code}")
+        return {"ok": False, "code": exc.code, "message": message}
+    except Exception as exc:
+        return {"ok": False, "message": f"Сеть: {exc}"}
+
+
+async def send_markup_message(chat_id: int, text: str, image_path=None, markup: bool = True) -> dict:
+    if get_settings().max_api.transport == "mock":
+        return {"ok": True, "data": {"message": {"mid": 1, "text": text}, "recipient": {"chat_id": chat_id}}}
+
+    bot = get_bot()
+    if bot is None:
+        return {"ok": False, "message": "Токен бота не задан"}
+    try:
+        attachments = []
+        if image_path:
+            media = InputMediaBuffer(
+                buffer=image_path.read_bytes(),
+                filename=image_path.name,
+                type=UploadType.IMAGE,
+            )
+            attachments.append(await bot.upload_media(media))
+        fmt = ParseMode.MARKDOWN if markup else None
+        return {
+            "ok": True,
+            "data": await bot.send_message(
+                int(chat_id), text=text, attachments=attachments or None, format=fmt
+            ),
+        }
+    except InvalidToken:
+        return {"ok": False, "message": "Неверный токен бота"}
+    except MaxApiError as exc:
+        raw = exc.raw if isinstance(exc.raw, dict) else {}
+        message = str(raw.get("message") or f"HTTP {exc.code}")
+        return {"ok": False, "code": exc.code, "message": message}
+    except Exception as exc:
+        return {"ok": False, "message": f"Сеть: {exc}"}
 
 
 async def check_connection() -> dict:
@@ -95,7 +159,8 @@ def mock_answer(method: str, args: tuple) -> dict:
             return {"__error__": "Бот не имеет прав на публикацию"}
         if chat_id.endswith("999"):
             return {"__error__": "Тестовый сбой отправки"}
-        return {"message": {"mid": 1, "text": args[1]}, "recipient": {"chat_id": args[0]}}
+        text = next((arg for arg in args if isinstance(arg, str)), "")
+        return {"message": {"mid": 1, "text": text}, "recipient": {"chat_id": args[0]}}
     if method == "get_chat_by_id":
         chat_id = str(args[0])
         if chat_id.endswith("999"):

@@ -42,6 +42,20 @@ body {
   flex-direction: column;
 }
 
+@media (min-width: 901px) {
+  html {
+    zoom: 0.9;
+  }
+
+  body,
+  #root,
+  #root > *,
+  #root > * > * {
+    min-height: calc(100vh / 0.9);
+    min-height: calc(100dvh / 0.9);
+  }
+}
+
 /* Запись от iOS: контент не должен уходить под шторку жестов */
 .safe-bottom {
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);

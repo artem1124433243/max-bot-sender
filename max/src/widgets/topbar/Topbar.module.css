@@ -75,6 +75,27 @@
   flex-shrink: 0;
 }
 
+.accountButton {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background: #e4edf6;
+  color: #2b3448;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.accountButton:hover {
+  background: #d9e4f0;
+}
+
 @media (max-width: 1400px) {
   .subtitle {
     white-space: normal;

@@ -1,0 +1,106 @@
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #cddcec;
+  border-radius: 8px;
+  background: #f8fbff;
+  color: #2b3448;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toolbar button:hover {
+  background: #eef4fd;
+}
+
+.toolbar .active {
+  border-color: #527aca;
+  background: #e8f0ff;
+  color: #3f6fce;
+}
+
+.editor textarea,
+.preview {
+  width: 100%;
+  min-height: 190px;
+  padding: 12px 14px;
+  border: 1px solid #cddcec;
+  border-radius: 12px;
+  background: #f8fbff;
+  outline: none;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #142243;
+  resize: vertical;
+}
+
+.editor textarea:focus {
+  border-color: #527aca;
+}
+
+.preview {
+  overflow-y: auto;
+  background: #ffffff;
+}
+
+.preview p,
+.preview h2,
+.preview h3,
+.preview h4,
+.preview blockquote,
+.preview ul {
+  margin: 0 0 8px;
+}
+
+.preview h2 {
+  font-size: 22px;
+}
+
+.preview h3 {
+  font-size: 19px;
+}
+
+.preview h4 {
+  font-size: 17px;
+}
+
+.preview blockquote {
+  padding-left: 12px;
+  border-left: 3px solid #cddcec;
+  color: #5b6b8c;
+}
+
+.preview code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #eef1f5;
+  font-size: 14px;
+}
+
+.preview ul {
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.preview a {
+  color: #3f6fce;
+}

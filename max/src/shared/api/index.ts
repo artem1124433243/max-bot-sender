@@ -1,4 +1,3 @@
-import { getInitData } from '@/shared/sdk';
 import { ApiClient } from '@/shared/api/client';
 import { createValidateService } from './validate';
 
@@ -9,7 +8,6 @@ let unauthorizedHandler: (() => void) | null = null;
 const client = new ApiClient({
   baseUrl: BASE_URL,
   timeout: 15000,
-  getInitData: () => getInitData(),
   onUnauthorized: () => {
     unauthorizedHandler?.();
   },
