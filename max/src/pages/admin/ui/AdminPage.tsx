@@ -42,7 +42,6 @@ const EMPTY_CHANNEL: ChannelForm = {
 
 interface CuratorForm {
   first_name: string;
-  last_name: string;
   email: string;
   max_contact: string;
   channel_ids: number[];
@@ -50,7 +49,6 @@ interface CuratorForm {
 
 const EMPTY_CURATOR: CuratorForm = {
   first_name: '',
-  last_name: '',
   email: '',
   max_contact: '',
   channel_ids: [],
@@ -122,7 +120,6 @@ export function AdminPage() {
     event.preventDefault();
     const payload = {
       first_name: curatorForm.first_name,
-      last_name: curatorForm.last_name,
       email: curatorForm.email,
       max_contact: curatorForm.max_contact,
       channel_ids: curatorForm.channel_ids,
@@ -142,7 +139,6 @@ export function AdminPage() {
     setEditingCurator(curator);
     setCuratorForm({
       first_name: curator.first_name,
-      last_name: curator.last_name,
       email: curator.email,
       max_contact: curator.phone || (curator.user_id ? String(curator.user_id) : ''),
       channel_ids: curator.channel_ids,
@@ -226,9 +222,7 @@ export function AdminPage() {
                 return (
                   <div key={curator.id} className={styles.userRow}>
                     <div className={styles.userInfo}>
-                      <b>
-                        {curator.first_name} {curator.last_name}
-                      </b>
+                      <b>{curator.first_name}</b>
                       <span>{curator.email}</span>
                       <span>
                         {[
@@ -302,14 +296,6 @@ export function AdminPage() {
                     setCuratorForm({ ...curatorForm, first_name: event.target.value })
                   }
                   placeholder="Имя"
-                />
-                <input
-                  required
-                  value={curatorForm.last_name}
-                  onChange={(event) =>
-                    setCuratorForm({ ...curatorForm, last_name: event.target.value })
-                  }
-                  placeholder="Фамилия"
                 />
                 <input
                   required

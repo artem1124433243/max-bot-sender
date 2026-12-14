@@ -95,7 +95,6 @@ class ChannelPayload(BaseModel):
 
 class CuratorPayload(BaseModel):
     first_name: str
-    last_name: str
     email: str
     channel_ids: list[int] = []
     max_contact: Optional[str] = None
@@ -116,10 +115,9 @@ def _drop_temp_holder(holder: Optional[dict], record_id: Optional[int]) -> Optio
 
 def _curator_fields(payload: CuratorPayload, record_id: Optional[int] = None) -> tuple:
     first_name = payload.first_name.strip()
-    last_name = payload.last_name.strip()
     email = payload.email.strip().lower()
-    if not first_name or not last_name:
-        raise HTTPException(status_code=400, detail="Укажите имя и фамилию куратора")
+    if not first_name:
+        raise HTTPException(status_code=400, detail="Укажите имя куратора")
     if not email or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
         raise HTTPException(status_code=400, detail="Укажите корректную почту куратора")
     existing = storage.get_user_by_email(email)
@@ -156,7 +154,7 @@ def _curator_fields(payload: CuratorPayload, record_id: Optional[int] = None) ->
     elif existing:
         phone = existing.get("phone") or ""
         max_user_id = existing.get("user_id")
-    return first_name, last_name, email, channel_ids, phone, max_user_id
+    return first_name, email, channel_ids, phone, max_user_id
 
 
 async def require_auth(request: Request) -> None:
@@ -679,9 +677,9 @@ async def admin_users(_: dict = Depends(require_admin)) -> dict:
 
 @app.post("/api/v1/admin/users")
 async def admin_add_curator(payload: CuratorPayload, _: dict = Depends(require_admin)) -> dict:
-    first_name, last_name, email, channel_ids, phone, max_user_id = _curator_fields(payload)
+    first_name, email, channel_ids, phone, max_user_id = _curator_fields(payload)
     record_id = storage.add_curator(
-        first_name, last_name, email, channel_ids, phone=phone, user_id=max_user_id
+        first_name, "", email, channel_ids, phone=phone, user_id=max_user_id
     )
     user = storage.get_user_by_id(record_id)
     if user and user.get("user_id"):
@@ -700,9 +698,9 @@ async def admin_edit_curator(
         raise NotFoundError("Куратор не найден")
     if storage.is_chief(target):
         raise HTTPException(status_code=400, detail="Нельзя изменить главного администратора")
-    first_name, last_name, email, channel_ids, phone, max_user_id = _curator_fields(payload, record_id)
+    first_name, email, channel_ids, phone, max_user_id = _curator_fields(payload, record_id)
     user = storage.update_curator(
-        record_id, first_name, last_name, email, channel_ids, phone=phone, user_id=max_user_id
+        record_id, first_name, "", email, channel_ids, phone=phone, user_id=max_user_id
     )
     item = auth.profile(user, include_token=False) if user else None
     if item:
