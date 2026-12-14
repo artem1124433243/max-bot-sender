@@ -16,7 +16,7 @@ from ..config import get_settings
 from ..db import normalize_phone
 from ..integrations.max import get_bot, get_chat, to_dict
 from . import journal, notifier
-from .mailer import notify_publication
+# from .mailer import notify_publication
 from .publications import publish_for_date
 
 logger = logging.getLogger(__name__)
@@ -101,8 +101,8 @@ def _menu_text(user: dict) -> str:
 def _no_access_text() -> str:
     return (
         "Доступ к боту публикаций не выдан.\n\n"
-        "Если вы куратор, отправьте в чат свой email, указанный главным администратором "
-        "(или /bind почта), либо подтвердите телефон кнопкой ниже."
+        "Если вы куратор, подтвердите телефон кнопкой ниже или обратитесь "
+        "к главному администратору, чтобы указать ваш телефон или ID MAX."
     )
 
 
@@ -242,7 +242,7 @@ def _journal_text(owner_id: int) -> str:
 async def _run_text(owner_id: int) -> str:
     async with _run_lock:
         result = await publish_for_date(owner_id)
-    await asyncio.to_thread(notify_publication, result)
+    # await asyncio.to_thread(notify_publication, result)
     status = result.get("status", "failed")
     if status in ("no_channels", "no_plan", "no_material", "no_plan_period"):
         return f"🚀 Запуск не выполнен: {STATUS_LABELS.get(status, status)}"

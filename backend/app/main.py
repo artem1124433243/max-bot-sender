@@ -29,7 +29,7 @@ from .modules.channels import (
     toggle_channel,
 )
 from .modules.content_plan import decode_item, get_material_for_date, load_plan, parse_channel_ids, parse_publish_value
-from .modules.mailer import notify_plan, notify_publication
+# from .modules.mailer import notify_plan, notify_publication
 from .modules.publications import publish_for_date
 from .modules.schedule import next_run_at, run_daily, run_due
 from .modules.uploads import image_path, save_image
@@ -95,7 +95,7 @@ class ChannelPayload(BaseModel):
 
 class CuratorPayload(BaseModel):
     first_name: str
-    email: str
+    email: Optional[str] = None
     channel_ids: list[int] = []
     max_contact: Optional[str] = None
 
@@ -107,7 +107,11 @@ class AccessPayload(BaseModel):
 def _drop_temp_holder(holder: Optional[dict], record_id: Optional[int]) -> Optional[dict]:
     if holder is None or holder["id"] == record_id:
         return None
-    if holder.get("role") == "curator" and not holder.get("has_access") and not (holder.get("email") or "").strip():
+    if (
+        holder.get("role") == "curator"
+        and not holder.get("has_access")
+        and not storage.is_managed_curator(holder)
+    ):
         storage.delete_user(holder["id"])
         return None
     return holder
@@ -115,20 +119,25 @@ def _drop_temp_holder(holder: Optional[dict], record_id: Optional[int]) -> Optio
 
 def _curator_fields(payload: CuratorPayload, record_id: Optional[int] = None) -> tuple:
     first_name = payload.first_name.strip()
-    email = payload.email.strip().lower()
     if not first_name:
         raise HTTPException(status_code=400, detail="Укажите имя куратора")
-    if not email or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+    existing = storage.get_user_by_id(record_id) if record_id is not None else None
+    if payload.email is None:
+        email = (existing.get("email") or "") if existing else ""
+    else:
+        email = payload.email
+    email = email.strip().lower()
+    if email and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
         raise HTTPException(status_code=400, detail="Укажите корректную почту куратора")
-    existing = storage.get_user_by_email(email)
-    if existing is not None and existing["id"] != record_id:
-        raise HTTPException(status_code=400, detail="Куратор с такой почтой уже существует")
+    if email:
+        duplicate = storage.get_user_by_email(email)
+        if duplicate is not None and duplicate["id"] != record_id:
+            raise HTTPException(status_code=400, detail="Куратор с такой почтой уже существует")
     channel_ids = sorted(set(int(value) for value in payload.channel_ids))
     if not channel_ids_exist(channel_ids):
         raise HTTPException(status_code=400, detail="Канал не найден")
     phone = ""
     max_user_id = None
-    existing = storage.get_user_by_id(record_id) if record_id is not None else None
     if payload.max_contact is not None:
         contact = payload.max_contact.strip()
         if contact:
@@ -202,8 +211,8 @@ async def _due_job() -> None:
                 item["id"],
                 result.get("status"),
             )
-            if result.get("status") not in ("no_material",):
-                await asyncio.to_thread(notify_publication, result)
+            # if result.get("status") not in ("no_material",):
+            #     await asyncio.to_thread(notify_publication, result)
 
 
 async def daily_job() -> None:
@@ -213,7 +222,7 @@ async def daily_job() -> None:
             continue
         result = await publish_for_date(user["id"])
         logger.info("Плановый запуск owner=%s: %s", user["id"], result.get("status"))
-        await asyncio.to_thread(notify_publication, result)
+        # await asyncio.to_thread(notify_publication, result)
 
 
 @asynccontextmanager
@@ -422,7 +431,7 @@ async def plans(request: Request) -> dict:
 async def plans_load(request: Request) -> dict:
     user = auth.request_user(request)
     result = load_plan(user["id"])
-    await asyncio.to_thread(notify_plan, result)
+    # await asyncio.to_thread(notify_plan, result)
     return result
 
 
@@ -611,7 +620,7 @@ async def publications_run(
         channel_ids=parse_channel_ids(channel_ids),
         item_id=item_id,
     )
-    await asyncio.to_thread(notify_publication, result)
+    # await asyncio.to_thread(notify_publication, result)
     return result
 
 
@@ -630,7 +639,7 @@ async def plan_item_run(item_id: int, request: Request) -> dict:
         channel_ids=parse_channel_ids(channel_ids) if channel_ids else [],
         item_id=item_id,
     )
-    await asyncio.to_thread(notify_publication, result)
+    # await asyncio.to_thread(notify_publication, result)
     return result
 
 
@@ -667,7 +676,7 @@ async def run(run_id: int, request: Request) -> dict:
 async def admin_users(_: dict = Depends(require_admin)) -> dict:
     items = []
     for user in storage.list_users():
-        if user.get("role") != "curator" or not user.get("email"):
+        if user.get("role") != "curator" or not storage.is_managed_curator(user):
             continue
         item = auth.profile(user, include_token=False)
         item["channel_ids"] = storage.list_curator_channel_ids(user["id"])

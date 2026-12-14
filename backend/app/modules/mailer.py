@@ -1,8 +1,8 @@
 import logging
 import re
-import smtplib
-from email.message import EmailMessage
-from pathlib import Path
+# import smtplib
+# from email.message import EmailMessage
+# from pathlib import Path
 
 from ..config import get_settings
 
@@ -28,44 +28,7 @@ def _recipients(value: str) -> list:
 
 
 def send_email(subject: str, body: str, attachment: str = "") -> dict:
-    settings = get_settings().mail
-    recipients = _recipients(settings.notify_to)
-    if not settings.host or not recipients:
-        logger.info("Письмо не отправлено (SMTP не настроен): %s", subject)
-        return {"status": "skipped", "message": "SMTP не настроен"}
-
-    message = EmailMessage()
-    message["From"] = settings.from_address or settings.username
-    message["To"] = ", ".join(recipients)
-    message["Subject"] = subject
-    message.set_content(body)
-
-    path = Path(attachment) if attachment else None
-    if path and path.is_file():
-        message.add_attachment(
-            path.read_bytes(),
-            maintype="text",
-            subtype="csv",
-            filename=path.name,
-        )
-
-    try:
-        if settings.port == 465:
-            server_ctx = smtplib.SMTP_SSL(settings.host, settings.port, timeout=30)
-        else:
-            server_ctx = smtplib.SMTP(settings.host, settings.port, timeout=30)
-        with server_ctx as server:
-            if settings.port != 465:
-                server.starttls()
-            if settings.username:
-                server.login(settings.username, settings.password.get_secret_value())
-            server.send_message(message)
-    except Exception as exc:
-        logger.error("Ошибка отправки письма: %s", exc)
-        return {"status": "failed", "message": str(exc)}
-
-    logger.info("Письмо отправлено: %s", message["To"])
-    return {"status": "sent", "message": f"Письмо отправлено на {message['To']}"}
+    return {"status": "skipped", "message": "SMTP отключён"}
 
 
 def notify_publication(result: dict) -> dict:

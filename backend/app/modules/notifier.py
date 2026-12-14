@@ -74,8 +74,8 @@ async def send_login_confirmation(user: dict, request_id: str, ip_mask: str, cit
         return {
             "ok": False,
             "message": (
-                "Аккаунт MAX не привязан. Откройте бота, отправьте /bind и свой email "
-                "(указанный главным администратором), затем повторите вход."
+                "Аккаунт MAX не привязан. Откройте бота, подтвердите телефон "
+                "или обратитесь к главному администратору."
             ),
         }
     if get_settings().max_api.transport == "mock":

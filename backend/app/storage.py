@@ -43,6 +43,12 @@ def is_chief(user: Optional[dict]) -> bool:
     return bool(user and user.get("role") == "chief_admin")
 
 
+def is_managed_curator(user: Optional[dict]) -> bool:
+    if not user:
+        return False
+    return bool((user.get("email") or "").strip()) or bool(user.get("token_custom"))
+
+
 def normalize_email(value: Optional[str]) -> str:
     return (value or "").strip().lower()
 
@@ -313,7 +319,7 @@ def bind_curator_email(user_id: int, email: str) -> Optional[dict]:
 def add_curator(
     first_name: str,
     last_name: str,
-    email: str,
+    email: str = "",
     channel_ids: Optional[list] = None,
     has_access: bool = True,
     phone: str = "",
@@ -321,8 +327,9 @@ def add_curator(
 ) -> int:
     record_id = _execute(
         """
-        INSERT INTO bot_users (first_name, last_name, email, phone, user_id, token, role, has_access)
-        VALUES (?, ?, ?, ?, ?, ?, 'curator', ?)
+        INSERT INTO bot_users
+            (first_name, last_name, email, phone, user_id, token, role, has_access, token_custom)
+        VALUES (?, ?, ?, ?, ?, ?, 'curator', ?, 1)
         """,
         (
             first_name,
@@ -342,7 +349,7 @@ def update_curator(
     record_id: int,
     first_name: str,
     last_name: str,
-    email: str,
+    email: str = "",
     channel_ids: Optional[list] = None,
     phone: str = "",
     user_id: Optional[int] = None,
@@ -351,7 +358,7 @@ def update_curator(
         """
         UPDATE bot_users
         SET first_name = ?, last_name = ?, email = ?, phone = ?, user_id = ?,
-            updated_at = datetime('now', 'localtime')
+            token_custom = 1, updated_at = datetime('now', 'localtime')
         WHERE id = ? AND role = 'curator'
         """,
         (first_name, last_name, normalize_email(email), phone or None, user_id, record_id),
