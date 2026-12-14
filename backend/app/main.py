@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from datetime import date as date_cls
 from typing import Optional
 
-from fastapi import Depends, FastAPI, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
@@ -15,9 +15,10 @@ from .errors import NotFoundError, register_error_handlers
 from .integrations.channels_check import verify_channels
 from .integrations.max import check_connection, close_bot
 from .modules import auth, journal
+from .modules.bot_menu import start_bot_menu, stop_bot_menu
 from .modules.channels import load_registry
 from .modules.content_plan import get_material_for_date, load_plan
-from .modules.mailer import notify_publication
+from .modules.mailer import notify_plan, notify_publication
 from .modules.publications import publish_for_date
 from .modules.schedule import next_run_at, run_daily
 
@@ -37,6 +38,12 @@ class ValidatePayload(BaseModel):
     init_data: str = ""
 
 
+class PlanItemPayload(BaseModel):
+    publish_date: str
+    title: str
+    content: str
+
+
 async def require_auth(request: Request) -> None:
     path = request.url.path
     if path in PUBLIC_PATHS or not path.startswith("/api/"):
@@ -47,7 +54,7 @@ async def require_auth(request: Request) -> None:
 async def daily_job() -> None:
     result = await publish_for_date()
     logger.info("Плановый запуск: %s", result.get("status"))
-    notify_publication(result)
+    await asyncio.to_thread(notify_publication, result)
 
 
 @asynccontextmanager
@@ -58,9 +65,11 @@ async def lifespan(_: FastAPI):
         task = asyncio.create_task(
             run_daily(settings.schedule.hour, settings.schedule.minute, daily_job)
         )
+    await start_bot_menu()
     yield
     if task is not None:
         task.cancel()
+    await stop_bot_menu()
     await close_bot()
 
 
@@ -149,12 +158,31 @@ async def plans() -> dict:
 
 @app.post("/api/v1/plans/load")
 async def plans_load() -> dict:
-    return load_plan()
+    result = load_plan()
+    await asyncio.to_thread(notify_plan, result)
+    return result
 
 
 @app.get("/api/v1/plans/current")
 async def plans_current(status: Optional[str] = Query(default=None)) -> dict:
     return journal.content_plan(status)
+
+
+@app.post("/api/v1/plans/items")
+async def plans_add_item(payload: PlanItemPayload) -> dict:
+    try:
+        date_cls.fromisoformat(payload.publish_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Некорректная дата") from exc
+    if not payload.title.strip() or not payload.content.strip():
+        raise HTTPException(status_code=400, detail="Заполните заголовок и текст")
+    plan = storage.get_active_plan()
+    if plan is None:
+        raise HTTPException(status_code=400, detail="Контент-план не загружен")
+    item_id = storage.add_plan_item(
+        plan["id"], payload.publish_date, payload.title.strip(), payload.content.strip()
+    )
+    return {"status": "created", "id": item_id}
 
 
 @app.get("/api/v1/plans/material")
@@ -188,7 +216,7 @@ async def publications_export(
 @app.post("/api/v1/publications/run")
 async def publications_run(date: Optional[str] = Query(default=None)) -> dict:
     result = await publish_for_date(date_cls.fromisoformat(date) if date else None)
-    notify_publication(result)
+    await asyncio.to_thread(notify_publication, result)
     return result
 
 

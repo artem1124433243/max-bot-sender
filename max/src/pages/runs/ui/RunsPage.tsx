@@ -1,4 +1,4 @@
-import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Sidebar } from '@/widgets/sidebar';
 import { Topbar } from '@/widgets/topbar';
 import { RunsFilters } from '@/features/runs-filter';
@@ -6,7 +6,7 @@ import { RunsList } from '@/widgets/runs-list';
 import { RunDetail } from '@/widgets/run-detail';
 import { NotFoundState } from '@/shared/ui/NotFoundState/NotFoundState';
 import { useRuns } from '@/entities/run';
-import { isRunTab } from '@/shared/lib/routes';
+import { isRunTab, ROUTES } from '@/shared/lib/routes';
 import { parseStatus } from '@/shared/lib/filters';
 import styles from './RunsPage.module.css';
 
@@ -55,8 +55,16 @@ export function RunsPage() {
           <p className={styles.emptyState}>Запусков за выбранный период нет.</p>
         )}
 
-        <div className={styles.layout}>
-          <RunsList runs={runs} />
+        {runId && (
+          <Link to={ROUTES.runs} className={styles.back}>
+            ← Все запуски
+          </Link>
+        )}
+
+        <div className={runId ? `${styles.layout} ${styles.layoutRun}` : styles.layout}>
+          <div className={styles.listWrap}>
+            <RunsList runs={runs} />
+          </div>
           {run && <RunDetail run={run} tab={activeTab} showAll={showAll} />}
         </div>
       </main>

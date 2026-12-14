@@ -1,6 +1,8 @@
 import csv
 import io
+import os
 from datetime import date
+from pathlib import Path
 from typing import Optional
 
 from .. import storage
@@ -36,8 +38,8 @@ def _day_label(value: date) -> str:
 
 def _period_label(start: date, end: date) -> str:
     if start.year == end.year and start.month == end.month:
-        return f"{start.day} – {end.day} {MONTHS[end.month - 1]} {end.year}"
-    return f"{_day_label(start)} {start.year} – {_day_label(end)} {end.year}"
+        return f"{start.day} - {end.day} {MONTHS[end.month - 1]} {end.year}"
+    return f"{_day_label(start)} {start.year} - {_day_label(end)} {end.year}"
 
 
 def plan_info(plan: Optional[dict]) -> dict:
@@ -60,7 +62,7 @@ def plan_info(plan: Optional[dict]) -> dict:
         note = f"План начнётся {_day_label(start)}"
     else:
         status = "actual"
-        note = "Материалы на период загружены"
+        note = "Материалы на текущую неделю найдены"
 
     return {
         "id": plan["id"],
@@ -141,7 +143,10 @@ def content_plan(status: Optional[str] = None) -> dict:
         }
 
     items = storage.list_plan_items_with_stats(plan["id"])
+    settings = get_settings()
+    item_time = f"{settings.schedule.hour:02d}:{settings.schedule.minute:02d}"
     for item in items:
+        item["time"] = item_time
         if item["publications_failed"]:
             item["status"] = "failed"
         elif item["publications_sent"]:
@@ -197,6 +202,15 @@ def export_csv(publish_date: Optional[str] = None, status: Optional[str] = None)
             ]
         )
     return "\ufeff" + buffer.getvalue()
+
+
+def save_journal_file(path: Optional[Path] = None) -> str:
+    target = Path(path or get_settings().journal.path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temp = target.with_name(target.name + ".tmp")
+    temp.write_text(export_csv(), encoding="utf-8", newline="")
+    os.replace(temp, target)
+    return str(target)
 
 
 def _build_logs(run: dict, results: list) -> list:

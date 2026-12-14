@@ -10,6 +10,7 @@ interface ContentPlanState {
 }
 
 export function useContentPlan(status?: PlanItemStatus) {
+  const [version, setVersion] = useState(0);
   const [state, setState] = useState<ContentPlanState>({
     data: null,
     isLoading: true,
@@ -35,7 +36,10 @@ export function useContentPlan(status?: PlanItemStatus) {
     return () => {
       cancelled = true;
     };
-  }, [status]);
+  }, [status, version]);
 
-  return state;
+  return {
+    ...state,
+    refetch: () => setVersion((value) => value + 1),
+  };
 }

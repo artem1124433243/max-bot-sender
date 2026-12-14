@@ -118,6 +118,31 @@ def list_content_plans() -> list:
     return _query("SELECT * FROM content_plans ORDER BY period_start DESC")
 
 
+def add_plan_item(plan_id: int, publish_date: str, title: str, content: str) -> int:
+    conn = connect(settings.db.path)
+    try:
+        cursor = conn.execute(
+            """
+            INSERT INTO content_plan_items (plan_id, publish_date, title, content)
+            VALUES (?, ?, ?, ?)
+            """,
+            (plan_id, publish_date, title, content),
+        )
+        conn.execute(
+            """
+            UPDATE content_plans
+            SET period_start = MIN(period_start, ?),
+                period_end = MAX(period_end, ?)
+            WHERE id = ?
+            """,
+            (publish_date, publish_date, plan_id),
+        )
+        conn.commit()
+        return cursor.lastrowid
+    finally:
+        conn.close()
+
+
 def get_active_plan() -> Optional[dict]:
     rows = _query("SELECT * FROM content_plans WHERE is_active = 1 ORDER BY id DESC LIMIT 1")
     return rows[0] if rows else None

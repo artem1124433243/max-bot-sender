@@ -22,7 +22,7 @@ const PLAN_BADGES: Record<string, { label: string; tone: 'success' | 'danger' | 
 
 function formatDelta(value: number | null): string {
   if (value === null) return '—';
-  if (value === 0) return '0%';
+  if (value === 0) return '+0%';
   return `${value > 0 ? '+' : '−'}${Math.abs(value)}%`;
 }
 
@@ -111,13 +111,13 @@ export function DashboardPage() {
               />
 
               <section className={`${styles.metric} ${styles.metricBlue}`}>
-                <img className={styles.metricIcon} src={`${A}/icon-megaphone.png`} alt="" width={48} height={46} />
+                <img className={styles.metricIcon} src={`${A}/icon-megaphone.svg`} alt="" width={48} height={46} />
                 <div className={styles.metricLabel}>Всего каналов</div>
                 <div className={styles.metricNum}>{data?.channels.active ?? 0}</div>
                 <span className={`${styles.trend} ${styles.trendBlue}`}>
                   {channelsDelta !== null && (
                     <img
-                      src={channelsDelta < 0 ? `${A}/arrow-down-red.png` : `${A}/arrow-up-blue.png`}
+                      src={channelsDelta < 0 ? `${A}/arrow-down-red.svg` : `${A}/arrow-up-blue.svg`}
                       alt=""
                       width={15}
                       height={20}
@@ -128,13 +128,13 @@ export function DashboardPage() {
               </section>
 
               <section className={`${styles.metric} ${styles.metricGreen}`}>
-                <img className={styles.metricIcon} src={`${A}/icon-success.png`} alt="" width={48} height={48} />
+                <img className={styles.metricIcon} src={`${A}/icon-success.svg`} alt="" width={48} height={48} />
                 <div className={styles.metricLabel}>Успешно</div>
                 <div className={styles.metricNum}>{published}</div>
                 <span className={`${styles.trend} ${styles.trendGreen}`}>
                   {publishedDelta !== null && (
                     <img
-                      src={publishedDelta < 0 ? `${A}/arrow-down-red.png` : `${A}/arrow-up-green.png`}
+                      src={publishedDelta < 0 ? `${A}/arrow-down-red.svg` : `${A}/arrow-up-green.svg`}
                       alt=""
                       width={15}
                       height={20}
@@ -145,13 +145,13 @@ export function DashboardPage() {
               </section>
 
               <section className={`${styles.metric} ${styles.metricRed}`}>
-                <img className={styles.metricIcon} src={`${A}/icon-error.png`} alt="" width={48} height={48} />
+                <img className={styles.metricIcon} src={`${A}/icon-error.svg`} alt="" width={48} height={48} />
                 <div className={styles.metricLabel}>Ошибки</div>
                 <div className={styles.metricNum}>{errors}</div>
                 <span className={`${styles.trend} ${styles.trendRed}`}>
                   {errorsDelta !== null && (
                     <img
-                      src={errorsDelta < 0 ? `${A}/arrow-down-red.png` : `${A}/arrow-up-green.png`}
+                      src={errorsDelta < 0 ? `${A}/arrow-down-red.svg` : `${A}/arrow-up-green.svg`}
                       alt=""
                       width={15}
                       height={20}
@@ -167,7 +167,7 @@ export function DashboardPage() {
                 <section className={styles.mailing}>
                   <div className={styles.cardHead}>
                     <h3 className={styles.headTitle}>
-                      <img src={`${A}/icon-mailing.png`} alt="" width={44} height={30} />
+                      <img src={`${A}/icon-mailing.svg`} alt="" width={44} height={30} />
                       Выполнение рассылки
                     </h3>
                     <span className={styles.counter}>
@@ -179,7 +179,7 @@ export function DashboardPage() {
                   </div>
                   <div className={styles.mailingMeta}>
                     <span className={styles.mailingMetaItem}>
-                      <img src={`${A}/icon-clock.png`} alt="" width={21} height={21} />
+                      <img src={`${A}/icon-clock.svg`} alt="" width={21} height={21} />
                       Завершено: {lastRun ? lastRun.finished_at?.slice(11, 16) ?? '—' : '—'}
                     </span>
                     <span className={styles.mailingNext}>Следующий запуск: {nextRun}</span>
@@ -190,7 +190,7 @@ export function DashboardPage() {
                   <section className={styles.plan}>
                     <div className={styles.cardHead}>
                       <h3 className={styles.headTitle}>
-                        <img src={`${A}/icon-calendar.png`} alt="" width={39} height={43} />
+                        <img src={`${A}/icon-calendar.svg`} alt="" width={39} height={43} />
                         Контент-план
                       </h3>
                       <Badge tone={planBadge.tone}>{planBadge.label}</Badge>
@@ -205,7 +205,7 @@ export function DashboardPage() {
                   <section className={styles.issues}>
                     <div className={styles.cardHead}>
                       <h3 className={styles.headTitle}>
-                        <img src={`${A}/icon-error.png`} alt="" width={38} height={38} />
+                        <img src={`${A}/icon-error.svg`} alt="" width={38} height={38} />
                         Обнаруженные проблемы
                       </h3>
                     </div>
@@ -228,7 +228,7 @@ export function DashboardPage() {
               <section className={styles.runs}>
                 <div className={styles.cardHead}>
                   <h3 className={styles.headTitle}>
-                    <img src={`${A}/icon-clock.png`} alt="" width={37} height={37} />
+                    <img src={`${A}/icon-clock.svg`} alt="" width={37} height={37} />
                     Последние запуски
                   </h3>
                   <Link to={ROUTES.runs} className={styles.link}>
@@ -241,7 +241,7 @@ export function DashboardPage() {
                       <Link to={ROUTES.run(run.id)} className={styles.run}>
                         <img
                           className={styles.runOk}
-                          src={run.errors > 0 ? `${A}/icon-error.png` : `${A}/icon-check.png`}
+                          src={run.errors > 0 ? `${A}/icon-error.svg` : `${A}/icon-check.svg`}
                           alt=""
                           width={30}
                           height={30}
@@ -265,7 +265,7 @@ export function DashboardPage() {
 
             <section className={styles.journal}>
               <div className={styles.journalIcon}>
-                <img src={`${A}/icon-file.png`} alt="" width={29} height={35} />
+                <img src={`${A}/icon-file.svg`} alt="" width={29} height={35} />
               </div>
               <div className={styles.journalBody}>
                 <div className={styles.journalTitle}>Последний журнал публикаций</div>
@@ -277,10 +277,10 @@ export function DashboardPage() {
                   {journal?.publications ?? 0} записей
                 </div>
               </div>
-              <Link to={ROUTES.journal} className={styles.download}>
-                <img src={`${A}/icon-download.png`} alt="" width={37} height={29} />
+              <a href={ROUTES.journalExport} className={styles.download} download>
+                <img src={`${A}/icon-download.svg`} alt="" width={37} height={29} />
                 Скачать файл
-              </Link>
+              </a>
             </section>
           </>
         )}

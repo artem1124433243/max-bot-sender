@@ -30,7 +30,7 @@ export function Topbar({ title, subtitle, size = 'xl', online = true, actions }:
         </span>
         <span className={styles.divider} aria-hidden="true" />
         <time className={styles.clock} dateTime={now.toISOString()}>
-          <img src={`${A}/icon-clock.png`} alt="" width={20} height={20} />
+          <img src={`${A}/icon-clock.svg`} alt="" width={20} height={20} />
           {formatDateTime(now)}
         </time>
         {actions}

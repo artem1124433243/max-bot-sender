@@ -7,34 +7,26 @@ const A = `${import.meta.env.BASE_URL}design`;
 const NAV_ITEMS = [
   {
     to: ROUTES.dashboard,
-    icon: `${A}/icon-home.png`,
-    iconWidth: 36,
-    iconHeight: 36,
+    icon: `${A}/icon-home.svg`,
+    iconWidth: 31,
+    iconHeight: 31,
     label: 'Главная',
     end: true,
   },
   {
     to: ROUTES.runs,
-    icon: `${A}/icon-history.png`,
-    iconWidth: 29,
-    iconHeight: 29,
+    icon: `${A}/icon-history.svg`,
+    iconWidth: 25,
+    iconHeight: 25,
     label: 'Запуски',
     end: false,
   },
   {
     to: ROUTES.contentPlan,
-    icon: `${A}/icon-calendar.png`,
-    iconWidth: 29,
-    iconHeight: 32,
+    icon: `${A}/icon-calendar.svg`,
+    iconWidth: 25,
+    iconHeight: 28,
     label: 'Контент-план',
-    end: true,
-  },
-  {
-    to: ROUTES.journal,
-    icon: `${A}/icon-journal.png`,
-    iconWidth: 27,
-    iconHeight: 22,
-    label: 'Журнал',
     end: true,
   },
 ];
@@ -43,7 +35,7 @@ export function Sidebar() {
   return (
     <aside className={styles.sidebar}>
       <div className={styles.brand}>
-        <img className={styles.logo} src={`${A}/logo.png`} alt="Пульс — робот публикаций" />
+        <img className={styles.logo} src={`${A}/logo.svg`} alt="Пульс — робот публикаций" />
       </div>
 
       <nav className={styles.nav} aria-label="Основная навигация">

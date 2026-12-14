@@ -1,8 +1,8 @@
 .card {
   background: #ffffff;
-  border-radius: 27px;
-  padding: 38px 40px 44px;
-  min-height: 640px;
+  border-radius: 20px;
+  padding: 28px 30px 32px;
+  min-height: 520px;
   box-shadow: 0 2px 14px rgba(20, 34, 67, 0.05);
 }
 
@@ -10,12 +10,12 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 24px;
+  gap: 20px;
 }
 
 .title {
   margin: 0;
-  font-size: 34px;
+  font-size: 28px;
   font-weight: 700;
   line-height: 1.2;
   color: #142243;
@@ -24,26 +24,26 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  height: 52px;
-  padding: 0 28px;
+  height: 42px;
+  padding: 0 22px;
   border-radius: 999px;
   background: #fbd7e5;
   color: #b02a3c;
-  font-size: 21px;
+  font-size: 16px;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .channel {
-  margin: 10px 0 40px;
-  font-size: 22px;
+  margin: 8px 0 28px;
+  font-size: 18px;
   line-height: 1.4;
   color: #3f5375;
 }
 
 .sectionTitle {
-  margin: 0 0 26px;
-  font-size: 24px;
+  margin: 0 0 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #142243;
 }
@@ -52,21 +52,21 @@
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: 18px;
 }
 
 .row {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
 }
 
 .term {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   margin: 0;
-  font-size: 22px;
+  font-size: 18px;
   line-height: 1.4;
   color: #3f5375;
   flex-shrink: 0;
@@ -82,7 +82,7 @@
 
 .value {
   margin: 0;
-  font-size: 22px;
+  font-size: 18px;
   line-height: 1.4;
   color: #142243;
   padding-top: 1px;
@@ -119,5 +119,56 @@
 
   .sectionTitle {
     font-size: 20px;
+  }
+}
+
+@media (max-width: 900px) {
+  .card {
+    padding: 18px 16px 22px;
+    border-radius: 16px;
+    min-height: 0;
+  }
+
+  .head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .title {
+    font-size: 20px;
+  }
+
+  .badge {
+    height: 30px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .channel {
+    margin: 8px 0 20px;
+    font-size: 14px;
+  }
+
+  .sectionTitle {
+    margin-bottom: 14px;
+    font-size: 16px;
+  }
+
+  .rows {
+    gap: 14px;
+  }
+
+  .row {
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .term,
+  .value {
+    font-size: 14px;
+  }
+
+  .empty {
+    font-size: 15px;
   }
 }

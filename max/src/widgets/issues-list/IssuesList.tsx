@@ -48,7 +48,7 @@ export function IssuesList({ runNumber, items, selectedId, isLoading }: IssuesLi
                     <span className={styles.dateMonth}>{date?.monthShort ?? ''}</span>
                   </span>
                   <span className={styles.divider} />
-                  <img className={styles.icon} src={`${A}/icon-school.png`} alt="" width={27} height={26} />
+                  <img className={styles.icon} src={`${A}/icon-school.svg`} alt="" width={27} height={26} />
                   <span className={styles.name}>{name}</span>
                   <span className={styles.pill}>Ошибка</span>
                 </Link>

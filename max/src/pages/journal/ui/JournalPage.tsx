@@ -93,7 +93,7 @@ export function JournalPage() {
 
                   <div className={styles.body}>
                     <div className={styles.channelRow}>
-                      <img src={`${A}/icon-school.png`} alt="" width={22} height={21} />
+                      <img src={`${A}/icon-school.svg`} alt="" width={22} height={21} />
                       <span className={styles.channel}>{channel}</span>
                     </div>
                     <p className={styles.material}>{material}</p>
@@ -123,7 +123,7 @@ export function JournalPage() {
 
         {!isError && !isLoading && (
           <Link to={ROUTES.journalExport} className={styles.download} download>
-            <img src={`${A}/icon-download.png`} alt="" width={37} height={29} />
+            <img src={`${A}/icon-download.svg`} alt="" width={37} height={29} />
             Скачать журнал
           </Link>
         )}

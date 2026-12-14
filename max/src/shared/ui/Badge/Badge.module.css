@@ -9,21 +9,21 @@
 }
 
 .md {
-  height: 50px;
-  padding: 0 36px;
-  font-size: 18px;
+  height: 38px;
+  padding: 0 22px;
+  font-size: 15px;
 }
 
 .lg {
-  height: 52px;
-  padding: 0 36px;
-  font-size: 20px;
+  height: 42px;
+  padding: 0 24px;
+  font-size: 17px;
 }
 
 .sm {
-  height: 38px;
-  padding: 0 26px;
-  font-size: 17px;
+  height: 30px;
+  padding: 0 16px;
+  font-size: 13px;
 }
 
 .success {

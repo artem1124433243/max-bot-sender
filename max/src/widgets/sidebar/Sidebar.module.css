@@ -1,10 +1,10 @@
 .sidebar {
   display: flex;
   flex-direction: column;
-  width: 280px;
+  width: clamp(210px, 12.5vw, 240px);
   flex-shrink: 0;
   background: #e4edf6;
-  padding: 0 17px 0 19px;
+  padding: 0 14px 0 16px;
   position: sticky;
   top: 0;
   height: 100vh;
@@ -12,32 +12,33 @@
 }
 
 .brand {
-  padding: 37px 0 0 6px;
+  padding: 36px 0 0 4px;
 }
 
 .logo {
   display: block;
-  width: 177px;
+  width: clamp(124px, 7.81vw, 150px);
   height: auto;
 }
 
 .nav {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-top: 64px;
+  gap: clamp(10px, 0.73vw, 14px);
+  margin-top: clamp(68px, 4.4vw, 85px);
 }
 
 .navItem {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 13px;
-  padding: 20px 0;
+  justify-content: flex-start;
+  gap: 11px;
+  height: 54px;
+  padding: 0 0 0 8px;
   border-radius: 12px;
   color: #2b3448;
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 500;
   text-decoration: none;
   transition: background-color 0.15s ease;
@@ -63,11 +64,73 @@
 .active::before {
   content: '';
   position: absolute;
-  left: -19px;
+  left: -16px;
   top: 50%;
   transform: translateY(-50%);
-  width: 11px;
-  height: 62px;
+  width: 9px;
+  height: 54px;
   border-radius: 0 6px 6px 0;
   background: #527aca;
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    width: 100%;
+    height: calc(62px + env(safe-area-inset-bottom, 0px));
+    padding: 0 4px env(safe-area-inset-bottom, 0px);
+    flex-direction: row;
+    align-items: stretch;
+    z-index: 50;
+    border-top: 1px solid #d6e1ed;
+    box-shadow: 0 -4px 18px rgba(20, 34, 67, 0.08);
+  }
+
+  .brand {
+    display: none;
+  }
+
+  .nav {
+    flex-direction: row;
+    width: 100%;
+    margin-top: 0;
+    gap: 0;
+  }
+
+  .navItem {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    height: auto;
+    padding: 6px 2px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  .navItem img {
+    width: 22px;
+    height: 22px;
+  }
+
+  .navItem:hover {
+    background: transparent;
+  }
+
+  .active::before {
+    left: 50%;
+    top: 0;
+    bottom: auto;
+    transform: translateX(-50%);
+    width: 26px;
+    height: 3px;
+    border-radius: 0 0 4px 4px;
+  }
 }

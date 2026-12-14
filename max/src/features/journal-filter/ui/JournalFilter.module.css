@@ -30,3 +30,16 @@
 .filterActive:hover {
   background: #4a71c2;
 }
+
+@media (max-width: 600px) {
+  .filters {
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .filter {
+    height: 38px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+}

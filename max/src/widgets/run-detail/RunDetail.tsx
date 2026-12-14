@@ -6,7 +6,6 @@ import { IconChevronDown, IconClock, IconMonitor } from '@/shared/ui/icons';
 import { ROUTES } from '@/shared/lib/routes';
 import { useRunDetails } from '@/entities/run';
 import { parseBackendDate } from '@/entities/run';
-import { humanizeError } from '@/entities/publication';
 import styles from './RunDetail.module.css';
 
 const A = `${import.meta.env.BASE_URL}design`;
@@ -44,17 +43,17 @@ export function RunDetail({ run, tab, showAll }: RunDetailProps) {
 
       <div className={styles.tiles}>
         <div className={`${styles.tile} ${styles.blue}`}>
-          <img className={styles.tileIcon} src={`${A}/icon-megaphone.png`} alt="" width={30} height={29} />
+          <img className={styles.tileIcon} src={`${A}/icon-megaphone.svg`} alt="" width={30} height={29} />
           <b className={styles.tileValue}>{run.channels}</b>
           <span className={styles.tileLabel}>Каналов</span>
         </div>
         <div className={`${styles.tile} ${styles.green}`}>
-          <img className={styles.tileIcon} src={`${A}/icon-success.png`} alt="" width={30} height={30} />
+          <img className={styles.tileIcon} src={`${A}/icon-success.svg`} alt="" width={30} height={30} />
           <b className={styles.tileValue}>{run.published}</b>
           <span className={styles.tileLabel}>Каналов</span>
         </div>
         <div className={`${styles.tile} ${styles.pink}`}>
-          <img className={styles.tileIcon} src={`${A}/icon-error.png`} alt="" width={30} height={30} />
+          <img className={styles.tileIcon} src={`${A}/icon-error.svg`} alt="" width={30} height={30} />
           <b className={styles.tileValue}>{run.errors}</b>
           <span className={styles.tileLabel}>Ошибок</span>
         </div>
@@ -103,10 +102,9 @@ export function RunDetail({ run, tab, showAll }: RunDetailProps) {
             const failedItem = item.status === 'failed';
             return (
               <li key={item.id} className={styles.row}>
-                <img className={styles.rowIcon} src={`${A}/icon-school.png`} alt="" width={27} height={26} />
+                <img className={styles.rowIcon} src={`${A}/icon-school.svg`} alt="" width={27} height={26} />
                 <span className={styles.rowName}>
                   {item.channel_title ?? `Канал #${item.channel_id ?? '—'}`}
-                  {failedItem && <span className={styles.rowError}>{humanizeError(item.message)}</span>}
                 </span>
                 <Badge size="sm" tone={failedItem ? 'danger' : 'success'}>
                   {failedItem ? 'Ошибка' : 'Успешно'}
@@ -121,10 +119,9 @@ export function RunDetail({ run, tab, showAll }: RunDetailProps) {
         <ul className={styles.results}>
           {(showAll ? failed : failed.slice(0, 6)).map((item) => (
             <li key={item.id} className={styles.row}>
-              <img className={styles.rowIcon} src={`${A}/icon-school.png`} alt="" width={27} height={26} />
+              <img className={styles.rowIcon} src={`${A}/icon-school.svg`} alt="" width={27} height={26} />
               <span className={styles.rowName}>
                 {item.channel_title ?? `Канал #${item.channel_id ?? '—'}`}
-                <span className={styles.rowError}>{humanizeError(item.message)}</span>
               </span>
               <Badge size="sm" tone="danger">
                 Ошибка

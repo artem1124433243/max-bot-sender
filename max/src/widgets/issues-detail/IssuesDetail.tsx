@@ -54,7 +54,7 @@ export function IssuesDetail({ item }: IssuesDetailProps) {
             <IconMegaphone width={24} height={24} />
             Тип публикации
           </dt>
-          <dd className={styles.value}>Пост в канал</dd>
+          <dd className={styles.value}>Пост</dd>
         </div>
 
         <div className={styles.row}>

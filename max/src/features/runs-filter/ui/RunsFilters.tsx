@@ -86,7 +86,7 @@ export function RunsFilters({ basePath = ROUTES.runs }: RunsFiltersProps) {
       </Link>
 
       <Link to={ROUTES.journalExport} className={styles.export} download>
-        <img src={`${import.meta.env.BASE_URL}design/icon-journal.png`} alt="" width={27} height={22} />
+        <img src={`${import.meta.env.BASE_URL}design/icon-journal.svg`} alt="" width={27} height={22} />
         Скачать журнал
       </Link>
     </div>
