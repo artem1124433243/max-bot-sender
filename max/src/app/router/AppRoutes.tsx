@@ -22,6 +22,7 @@ function Loading() {
 export function AppRoutes() {
   const { state } = useAuth();
   const { pathname } = useLocation();
+  const isChief = state.user?.is_chief ?? false;
 
   if (state.status === 'loading') return <Loading />;
   if (state.status === 'pending') return <LoginPage />;
@@ -48,7 +49,7 @@ export function AppRoutes() {
         <Route path="/journals" element={<JournalPage />} />
         <Route path="/content-plan" element={<ContentPlanPage />} />
         <Route path="/issues" element={<IssuesPage />} />
-        <Route path="/admin" element={<AdminPage />} />
+        <Route path="/admin" element={isChief ? <AdminPage /> : <Navigate to="/" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </div>

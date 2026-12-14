@@ -105,8 +105,8 @@ def dashboard(owner_id: int) -> dict:
 
     return {
         "channels": {
-            "total": storage.count_channels(active_only=False),
-            "active": storage.count_channels(active_only=True),
+            "total": storage.count_channels_for_owner(owner_id, active_only=False),
+            "active": storage.count_channels_for_owner(owner_id, active_only=True),
         },
         "robot": {
             "state": robot_state,
@@ -134,10 +134,10 @@ def content_plan(owner_id: int, status: Optional[str] = None) -> dict:
         return {
             "plan": info,
             "items": [],
-            "channels": storage.list_channels(active_only=False),
+            "channels": storage.list_channels_for_owner(owner_id, active_only=False),
             "summary": {
                 "items": 0,
-                "channels": storage.count_channels(),
+                "channels": storage.count_channels_for_owner(owner_id),
                 "publications": 0,
                 "sent": 0,
                 "failed": 0,
@@ -163,10 +163,10 @@ def content_plan(owner_id: int, status: Optional[str] = None) -> dict:
     return {
         "plan": info,
         "items": items,
-        "channels": storage.list_channels(active_only=False),
+        "channels": storage.list_channels_for_owner(owner_id, active_only=False),
         "summary": {
             "items": len(all_items),
-            "channels": storage.count_channels(),
+            "channels": storage.count_channels_for_owner(owner_id),
             "publications": sum(item["publications_total"] for item in all_items),
             "sent": sum(item["publications_sent"] or 0 for item in all_items),
             "failed": sum(item["publications_failed"] or 0 for item in all_items),

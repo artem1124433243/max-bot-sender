@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from datetime import date
+from typing import Optional
 
 from maxapi import Dispatcher
 from maxapi.types import (
@@ -14,8 +15,8 @@ from maxapi.types import (
 from .. import storage
 from ..config import get_settings
 from ..db import normalize_phone
-from ..integrations.max import get_bot
-from . import journal
+from ..integrations.max import get_bot, get_chat, to_dict
+from . import journal, notifier
 from .mailer import notify_publication
 from .publications import publish_for_date
 
@@ -61,6 +62,8 @@ def _menu_buttons(user: dict, with_contact: bool = False):
         ],
         [CallbackButton(text="🔌 Проверить каналы", payload="verify")],
     ]
+    if user.get("role") == "chief_admin":
+        rows.append([CallbackButton(text="🆔 ID каналов", payload="channels")])
     url = _panel_url(user.get("token") or "")
     if url:
         rows.append([LinkButton(text="🖥 Открыть панель", url=url)])
@@ -88,19 +91,64 @@ def _menu_text(user: dict) -> str:
         "/token — мой токен",
     ]
     if role == "chief_admin":
+        lines.append("/channels — ID каналов и каналы, найденные ботом")
         lines.append("")
-        lines.append("Вы главный администратор. Доступы и каналы — в разделе «Админка» панели.")
-    elif role == "admin":
+        lines.append("Вы главный администратор. Кураторы и каналы — в разделе «Админка» панели.")
+    else:
         lines.append("")
-        lines.append("Вы администратор. Доступы и каналы — в разделе «Админка» панели.")
+        lines.append("Доступные вам каналы и материалы — в панели.")
     return "\n".join(lines)
 
 
 def _no_access_text() -> str:
     return (
         "Доступ к боту публикаций не выдан.\n\n"
-        "Обратитесь к администратору. Если вы главный администратор — подтвердите телефон кнопкой ниже."
+        "Если вы куратор, отправьте в чат свой email, указанный главным администратором "
+        "(или /bind почта), либо подтвердите телефон кнопкой ниже."
     )
+
+
+def _bind_email_text(text: str, command: str) -> str:
+    body = text.strip()
+    if command == "/bind":
+        rest = body[len("/bind"):].strip()
+        return rest.split()[0] if rest else ""
+    if "@" in body and " " not in body:
+        return body
+    return ""
+
+
+def _channels_text() -> str:
+    channels = storage.list_channels(active_only=False)
+    discovered = storage.list_discovered_channels()
+    lines = ["🆔 Каналы и их ID"]
+    if channels:
+        lines.append("")
+        lines.append("Реестр:")
+        for channel in channels:
+            mark = "" if channel.get("is_active") else " (выключен)"
+            line = f"• {channel['title']} — ID {channel['max_chat_id']}{mark}"
+            if channel.get("link"):
+                line += f"\n  {channel['link']}"
+            lines.append(line)
+    else:
+        lines.append("")
+        lines.append("Реестр пока пуст.")
+    if discovered:
+        lines.append("")
+        lines.append("Найдены ботом (добавьте в реестр в «Админке»):")
+        for channel in discovered:
+            line = f"• {channel['title']} — ID {channel['chat_id']}"
+            if channel.get("link"):
+                line += f"\n  {channel['link']}"
+            lines.append(line)
+    else:
+        lines.append("")
+        lines.append(
+            "Чтобы узнать ID канала, добавьте бота администратором в канал — "
+            "он пришлёт ID в этот чат."
+        )
+    return "\n".join(lines)
 
 
 def _token_text(user: dict) -> str:
@@ -205,12 +253,12 @@ async def _run_text(owner_id: int) -> str:
     return "\n".join(lines)
 
 
-async def _verify_text() -> str:
+async def _verify_text(owner_id: int) -> str:
     from ..integrations.channels_check import verify_channels
 
-    channels = storage.list_channels(active_only=True)
+    channels = storage.list_channels_for_owner(owner_id, active_only=True)
     if not channels:
-        return "🔌 Проверка каналов\n\nВ реестре нет активных каналов."
+        return "🔌 Проверка каналов\n\nНет доступных активных каналов."
 
     results = await verify_channels(channels)
     ok = sum(1 for item in results if item["status"] == "ok")
@@ -253,6 +301,10 @@ async def _grant_or_bind(user_id: int, chat_id: int, phone: str = "", first_name
     return user
 
 
+async def _bind_email(user_id: int, email: str) -> Optional[dict]:
+    return storage.bind_curator_email(user_id, email)
+
+
 async def _handle_login_callback(payload: str, user_id: int, event) -> bool:
     if not (payload.startswith("login_confirm:") or payload.startswith("login_reject:")):
         return False
@@ -282,7 +334,11 @@ async def _dispatch(payload: str, user: dict) -> str:
     if payload == "journal":
         return _journal_text(owner_id)
     if payload == "verify":
-        return await _verify_text()
+        return await _verify_text(owner_id)
+    if payload == "channels":
+        if user.get("role") != "chief_admin":
+            return _menu_text(user)
+        return _channels_text()
     if payload == "token":
         return _token_text(user)
     if payload == "reset_token":
@@ -301,6 +357,23 @@ def _user_from_event(event) -> dict:
 def build_dispatcher() -> Dispatcher:
     dp = Dispatcher()
 
+    @dp.bot_added()
+    async def on_bot_added(event):
+        chat_id = str(event.chat_id)
+        title = f"Канал {chat_id}"
+        link = ""
+        info = await get_chat(event.chat_id)
+        if info.get("ok"):
+            chat = to_dict(info.get("data"))
+            title = chat.get("title") or title
+            link = chat.get("link") or ""
+        storage.discover_channel(chat_id, title, link, bool(getattr(event, "is_channel", False)))
+        await notifier.notify_channel_discovered(chat_id, title, link)
+
+    @dp.bot_removed()
+    async def on_bot_removed(event):
+        storage.delete_discovered_channel(str(event.chat_id))
+
     @dp.bot_started()
     async def on_started(event):
         user = event.user
@@ -314,10 +387,7 @@ def build_dispatcher() -> Dispatcher:
             if user_id == settings.app.chief_admin_user_id:
                 record = storage.bind_phone(user_id, settings.app.chief_admin_phone) or record
         if record is None or not record.get("has_access"):
-            phone = normalize_phone(settings.app.chief_admin_phone)
-            with_contact = record is None or normalize_phone(record.get("phone")) != phone
-            text = _no_access_text() if with_contact else _no_access_text()
-            await event.send(text, attachments=[_contact_buttons()])
+            await event.send(_no_access_text(), attachments=[_contact_buttons()])
             return
         if normalize_phone(record.get("phone")) != normalize_phone(settings.app.chief_admin_phone) and record.get("role") == "chief_admin":
             await event.send(
@@ -359,7 +429,24 @@ def build_dispatcher() -> Dispatcher:
         command = command.split("@")[0]
 
         if record is None or not record.get("has_access"):
-            await event.send(_no_access_text(), attachments=[_contact_buttons()])
+            candidate = _bind_email_text(text, command)
+            if candidate:
+                bound = await _bind_email(user_id, candidate)
+                if bound is not None:
+                    if not bound.get("has_access"):
+                        await event.send(
+                            "Аккаунт MAX привязан, но доступ куратора отозван. "
+                            "Обратитесь к главному администратору."
+                        )
+                        return
+                    await event.send(
+                        f"Аккаунт MAX привязан.\n\n{_token_text(bound)}",
+                        attachments=[_menu_buttons(bound)],
+                    )
+                    return
+                await event.send("Почта не найдена среди кураторов. Проверьте адрес или обратитесь к главному администратору.")
+                return
+            await event.send(_no_access_text())
             return
 
         if command == "/run":
@@ -372,6 +459,8 @@ def build_dispatcher() -> Dispatcher:
             payload = "journal"
         elif command == "/token":
             payload = "token"
+        elif command == "/channels" and record.get("role") == "chief_admin":
+            payload = "channels"
         else:
             await event.send(_menu_text(record), attachments=[_menu_buttons(record)])
             return
@@ -390,7 +479,7 @@ def build_dispatcher() -> Dispatcher:
             user_id, getattr(sender, "first_name", "") or "", getattr(sender, "username", "") or ""
         )
         if record is None or not record.get("has_access"):
-            await event.answer(new_text=_no_access_text(), attachments=[_contact_buttons()])
+            await event.answer(new_text=_no_access_text(), attachments=[])
             return
         payload = event.callback.payload or ""
         if await _handle_login_callback(payload, user_id, event):
@@ -430,6 +519,7 @@ async def start_bot_menu() -> None:
             BotCommand(name="plan", description="Контент-план"),
             BotCommand(name="journal", description="Журнал публикаций"),
             BotCommand(name="token", description="Мой токен"),
+            BotCommand(name="channels", description="ID каналов"),
         )
     except Exception:
         logger.exception("Не удалось обновить команды бота")

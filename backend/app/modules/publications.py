@@ -47,12 +47,12 @@ async def publish_for_date(
         target = material["publish_date"]
 
     channels = (
-        storage.channels_by_ids(channel_ids)
+        storage.channels_by_ids_for_owner(owner_id, channel_ids)
         if channel_ids
-        else storage.list_channels(active_only=True)
+        else storage.list_channels_for_owner(owner_id, active_only=True)
     )
     if not channels:
-        return {"status": "no_channels", "message": "В реестре нет активных каналов"}
+        return {"status": "no_channels", "message": "Нет доступных активных каналов"}
 
     checks = await verify_channels(channels)
     access = {str(item["chat_id"]): item for item in checks}

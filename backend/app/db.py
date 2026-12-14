@@ -170,10 +170,76 @@ def _migrate_legacy(conn: sqlite3.Connection, settings) -> None:
     conn.commit()
 
 
+def _migrate_bot_users(conn: sqlite3.Connection) -> None:
+    if not _table_exists(conn, "bot_users"):
+        return
+    cols = _columns(conn, "bot_users")
+    sql = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'bot_users'"
+    ).fetchone()["sql"] or ""
+    if (
+        "last_name" in cols
+        and "email" in cols
+        and "'admin'" not in sql
+        and "'curator'" in sql
+    ):
+        return
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys = OFF")
+    conn.execute("ALTER TABLE bot_users RENAME TO legacy_bot_users")
+    for index in ("idx_bot_users_phone", "idx_bot_users_user", "idx_bot_users_email"):
+        conn.execute(f"DROP INDEX IF EXISTS {index}")
+    conn.execute(
+        """
+        CREATE TABLE bot_users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER UNIQUE,
+            phone TEXT,
+            first_name TEXT,
+            last_name TEXT,
+            username TEXT,
+            email TEXT,
+            token TEXT NOT NULL UNIQUE,
+            role TEXT NOT NULL DEFAULT 'curator'
+                CHECK (role IN ('chief_admin', 'curator')),
+            has_access INTEGER NOT NULL DEFAULT 0,
+            token_custom INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )
+        """
+    )
+    conn.commit()
+
+    def value(name: str, default: str) -> str:
+        return name if name in cols else default
+
+    conn.execute(
+        f"""
+        INSERT INTO bot_users
+            (id, user_id, phone, first_name, last_name, username, email, token, role,
+             has_access, token_custom, created_at, updated_at)
+        SELECT id, user_id, phone, {value("first_name", "''")},
+               {value("last_name", "''")}, {value("username", "''")},
+               {value("email", "''")}, token,
+               CASE WHEN role = 'chief_admin' THEN 'chief_admin' ELSE 'curator' END,
+               {value("has_access", "0")}, {value("token_custom", "0")},
+               {value("created_at", "datetime('now', 'localtime')")},
+               {value("updated_at", "datetime('now', 'localtime')")}
+        FROM legacy_bot_users
+        """
+    )
+    conn.execute("DROP TABLE legacy_bot_users")
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.commit()
+
+
 def init_db(db_path: Path, settings=None) -> None:
     settings = settings or get_settings()
     conn = connect(db_path)
     try:
+        _migrate_bot_users(conn)
         has_legacy = _table_exists(conn, "content_plans") and "owner_id" not in _columns(
             conn, "content_plans"
         )
@@ -182,6 +248,9 @@ def init_db(db_path: Path, settings=None) -> None:
         else:
             conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
             ensure_chief_admin(conn, settings)
+            conn.commit()
+        if "link" not in _columns(conn, "channels"):
+            conn.execute("ALTER TABLE channels ADD COLUMN link TEXT")
             conn.commit()
     finally:
         conn.close()

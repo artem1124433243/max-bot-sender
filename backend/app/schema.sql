@@ -3,10 +3,12 @@ CREATE TABLE IF NOT EXISTS bot_users (
     user_id INTEGER UNIQUE,
     phone TEXT,
     first_name TEXT,
+    last_name TEXT,
     username TEXT,
+    email TEXT,
     token TEXT NOT NULL UNIQUE,
-    role TEXT NOT NULL DEFAULT 'user'
-        CHECK (role IN ('chief_admin', 'admin', 'user')),
+    role TEXT NOT NULL DEFAULT 'curator'
+        CHECK (role IN ('chief_admin', 'curator')),
     has_access INTEGER NOT NULL DEFAULT 0,
     token_custom INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
@@ -15,6 +17,9 @@ CREATE TABLE IF NOT EXISTS bot_users (
 
 CREATE INDEX IF NOT EXISTS idx_bot_users_phone ON bot_users (phone);
 CREATE INDEX IF NOT EXISTS idx_bot_users_user ON bot_users (user_id);
+CREATE INDEX IF NOT EXISTS idx_bot_users_email ON bot_users (email);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_bot_users_single_chief
+    ON bot_users (role) WHERE role = 'chief_admin';
 
 CREATE TABLE IF NOT EXISTS content_plans (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -46,10 +51,27 @@ CREATE TABLE IF NOT EXISTS channels (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
     max_chat_id TEXT NOT NULL UNIQUE,
+    link TEXT,
     organization TEXT,
     curator_email TEXT,
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS curator_channels (
+    record_id INTEGER NOT NULL REFERENCES bot_users(id) ON DELETE CASCADE,
+    channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    PRIMARY KEY (record_id, channel_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_curator_channels_channel ON curator_channels (channel_id);
+
+CREATE TABLE IF NOT EXISTS discovered_channels (
+    chat_id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    link TEXT,
+    is_channel INTEGER NOT NULL DEFAULT 0,
+    discovered_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
 CREATE TABLE IF NOT EXISTS publications (

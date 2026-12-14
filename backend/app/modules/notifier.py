@@ -2,6 +2,7 @@ import logging
 
 from maxapi.types import ButtonsPayload, CallbackButton
 
+from .. import storage
 from ..config import get_settings
 from ..integrations.max import get_bot, to_dict
 
@@ -42,29 +43,41 @@ async def notify_access_revoked(user: dict) -> None:
     )
 
 
-async def notify_admin_added(user: dict) -> None:
+async def notify_curator_added(user: dict) -> None:
     if not user or not user.get("user_id"):
         return
     await send_user_message(
         user["user_id"],
-        "Вы назначены администратором бота публикаций.\n\n"
-        "Откройте меню /start — там кнопка «Открыть панель».",
+        "Вам назначены каналы для публикаций в боте «Пульс».\n\n"
+        "Откройте /start — там кнопка «Открыть панель», ваш токен и доступные каналы.",
     )
 
 
-async def notify_admin_removed(user: dict) -> None:
-    if not user or not user.get("user_id"):
+async def notify_channel_discovered(chat_id: str, title: str, link: str = "") -> None:
+    chief = storage.get_chief_admin()
+    if not chief or not chief.get("user_id"):
         return
-    await send_user_message(
-        user["user_id"],
-        "Вы больше не администратор бота публикаций.",
-    )
+    lines = [
+        "🆔 Бот добавлен в новый канал",
+        f"Название: {title or '—'}",
+        f"ID канала: {chat_id}",
+    ]
+    if link:
+        lines.append(f"Ссылка: {link}")
+    lines.append("Добавить канал в реестр можно в разделе «Админка» панели.")
+    await send_user_message(chief["user_id"], "\n".join(lines))
 
 
 async def send_login_confirmation(user: dict, request_id: str, ip_mask: str, city: str) -> dict:
     user_id = user.get("user_id") if user else None
     if not user_id:
-        return {"ok": False, "message": "Аккаунт MAX не привязан. Откройте бота и нажмите /start."}
+        return {
+            "ok": False,
+            "message": (
+                "Аккаунт MAX не привязан. Откройте бота, отправьте /bind и свой email "
+                "(указанный главным администратором), затем повторите вход."
+            ),
+        }
     if get_settings().max_api.transport == "mock":
         return {"ok": True, "data": {"message": {"mid": 1}}}
     bot = get_bot()

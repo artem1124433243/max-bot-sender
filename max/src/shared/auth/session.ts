@@ -6,8 +6,10 @@ export interface AuthUser {
   user_id: number | null;
   phone: string;
   first_name: string;
+  last_name: string;
+  email: string;
   username: string;
-  role: 'chief_admin' | 'admin' | 'user';
+  role: 'chief_admin' | 'curator';
   has_access: boolean;
   is_admin: boolean;
   is_chief: boolean;

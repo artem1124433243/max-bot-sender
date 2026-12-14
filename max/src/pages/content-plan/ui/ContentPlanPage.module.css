@@ -554,10 +554,16 @@
   background: #eef4fd;
 }
 
+.channelOptionChecked {
+  background: #e8f0ff;
+}
+
 .channelOption input {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   margin: 0;
+  accent-color: #527aca;
+  cursor: pointer;
 }
 
 .channelOption span {
@@ -608,8 +614,45 @@
 }
 
 .imageRow input[type='file'] {
-  width: min(320px, 100%);
+  width: min(360px, 100%);
   font-size: 14px;
+  color: #5b6b8c;
+}
+
+.imageRow input[type='file']::file-selector-button {
+  height: 38px;
+  margin-right: 12px;
+  padding: 0 16px;
+  border: 1px solid #527aca;
+  border-radius: 10px;
+  background: #527aca;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.imageRow input[type='file']::file-selector-button:hover {
+  background: #456fbd;
+}
+
+.imageRow input[type='file']::-webkit-file-upload-button {
+  height: 38px;
+  margin-right: 12px;
+  padding: 0 16px;
+  border: 1px solid #527aca;
+  border-radius: 10px;
+  background: #527aca;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.imageRow input[type='file']::-webkit-file-upload-button:hover {
+  background: #456fbd;
 }
 
 .imagePreview {

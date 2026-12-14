@@ -281,6 +281,7 @@ export function ContentPlanPage() {
       }
       setEditorOpen(false);
       setEditing(null);
+      setPeriod('all');
       setNotice(editing ? 'Публикация обновлена' : 'Материал добавлен');
       refetch();
     } catch (error) {
@@ -490,13 +491,14 @@ export function ContentPlanPage() {
 
             <div className={styles.modalGrid}>
               <label className={styles.field}>
-                <span>Дата</span>
+                <span>Дата публикации</span>
                 <input
                   type="date"
                   required
                   value={form.publish_date}
                   onChange={(event) => setForm({ ...form, publish_date: event.target.value })}
                 />
+                <small className={styles.hint}>Выберите дату, когда материал должен выйти</small>
               </label>
               <label className={styles.field}>
                 <span>Заголовок</span>
@@ -524,7 +526,13 @@ export function ContentPlanPage() {
                 {channels.map((channel) => (
                   <label
                     key={channel.id}
-                    className={channel.is_active ? styles.channelOption : `${styles.channelOption} ${styles.channelOptionOff}`}
+                    className={[
+                      styles.channelOption,
+                      !channel.is_active ? styles.channelOptionOff : '',
+                      form.channel_ids.includes(channel.id) ? styles.channelOptionChecked : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                   >
                     <input
                       type="checkbox"

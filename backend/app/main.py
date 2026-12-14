@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 from contextlib import asynccontextmanager
 from datetime import date as date_cls
 from typing import Optional
@@ -11,6 +12,7 @@ from pydantic import BaseModel
 
 from . import storage
 from .config import BASE_DIR, get_settings
+from .db import normalize_phone
 from .errors import NotFoundError, register_error_handlers
 from .integrations.channels_check import verify_channels
 from .integrations.max import check_connection, close_bot
@@ -18,9 +20,11 @@ from .modules import auth, geo, journal, notifier
 from .modules.bot_menu import start_bot_menu, stop_bot_menu
 from .modules.channels import (
     add_channel,
+    channel_ids_exist,
     delete_channel,
     edit_channel,
     load_registry,
+    promote_discovered,
     toggle_channel,
 )
 from .modules.content_plan import decode_item, get_material_for_date, load_plan, parse_channel_ids
@@ -81,25 +85,77 @@ class ImagePayload(BaseModel):
 
 class ChannelPayload(BaseModel):
     title: str
-    max_chat_id: str
+    max_chat_id: str = ""
+    link: str = ""
     organization: str = ""
     curator_email: str = ""
     is_active: Optional[int] = None
 
 
-class UserPayload(BaseModel):
-    identifier: str = ""
-    first_name: str = ""
-    role: str = "user"
-    has_access: bool = True
-
-
-class RolePayload(BaseModel):
-    role: str = "user"
+class CuratorPayload(BaseModel):
+    first_name: str
+    last_name: str
+    email: str
+    channel_ids: list[int] = []
+    max_contact: Optional[str] = None
 
 
 class AccessPayload(BaseModel):
     has_access: bool = True
+
+
+def _drop_temp_holder(holder: Optional[dict], record_id: Optional[int]) -> Optional[dict]:
+    if holder is None or holder["id"] == record_id:
+        return None
+    if holder.get("role") == "curator" and not holder.get("has_access") and not (holder.get("email") or "").strip():
+        storage.delete_user(holder["id"])
+        return None
+    return holder
+
+
+def _curator_fields(payload: CuratorPayload, record_id: Optional[int] = None) -> tuple:
+    first_name = payload.first_name.strip()
+    last_name = payload.last_name.strip()
+    email = payload.email.strip().lower()
+    if not first_name or not last_name:
+        raise HTTPException(status_code=400, detail="Укажите имя и фамилию куратора")
+    if not email or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+        raise HTTPException(status_code=400, detail="Укажите корректную почту куратора")
+    existing = storage.get_user_by_email(email)
+    if existing is not None and existing["id"] != record_id:
+        raise HTTPException(status_code=400, detail="Куратор с такой почтой уже существует")
+    channel_ids = sorted(set(int(value) for value in payload.channel_ids))
+    if not channel_ids_exist(channel_ids):
+        raise HTTPException(status_code=400, detail="Канал не найден")
+    phone = ""
+    max_user_id = None
+    existing = storage.get_user_by_id(record_id) if record_id is not None else None
+    if payload.max_contact is not None:
+        contact = payload.max_contact.strip()
+        if contact:
+            digits = re.sub(r"\D", "", contact)
+            if not digits:
+                raise HTTPException(status_code=400, detail="Укажите телефон или ID пользователя MAX")
+            if (
+                contact.startswith("+")
+                or (len(digits) == 11 and digits[0] in "78")
+                or (len(digits) == 10 and digits[0] == "9")
+            ):
+                phone = normalize_phone(digits)
+                holder = _drop_temp_holder(storage.get_user_by_phone(phone), record_id)
+                if holder is not None:
+                    raise HTTPException(status_code=400, detail="Этот телефон MAX уже привязан к другому пользователю")
+                max_user_id = existing.get("user_id") if existing else None
+            else:
+                max_user_id = int(digits)
+                holder = _drop_temp_holder(storage.get_user(max_user_id), record_id)
+                if holder is not None:
+                    raise HTTPException(status_code=400, detail="Этот ID MAX уже привязан к другому пользователю")
+                phone = (existing.get("phone") or "") if existing else ""
+    elif existing:
+        phone = existing.get("phone") or ""
+        max_user_id = existing.get("user_id")
+    return first_name, last_name, email, channel_ids, phone, max_user_id
 
 
 async def require_auth(request: Request) -> None:
@@ -259,8 +315,9 @@ async def schedule() -> dict:
 
 
 @app.get("/api/v1/channels")
-async def channels() -> dict:
-    return {"items": storage.list_channels(active_only=False)}
+async def channels(request: Request) -> dict:
+    user = auth.request_user(request)
+    return {"items": storage.list_channels_for_owner(user["id"], active_only=False)}
 
 
 @app.post("/api/v1/channels")
@@ -272,7 +329,7 @@ async def channels_add(payload: ChannelPayload, _: dict = Depends(require_admin)
 async def channels_edit(
     channel_id: int, payload: ChannelPayload, _: dict = Depends(require_admin)
 ) -> dict:
-    return edit_channel(channel_id, payload.model_dump(exclude_none=True))
+    return edit_channel(channel_id, payload.model_dump(exclude_unset=True))
 
 
 @app.post("/api/v1/channels/{channel_id}/toggle")
@@ -292,11 +349,22 @@ async def channels_load(_: dict = Depends(require_admin)) -> dict:
     return load_registry()
 
 
+@app.get("/api/v1/channels/discovered")
+async def channels_discovered(_: dict = Depends(require_admin)) -> dict:
+    return {"items": storage.list_discovered_channels()}
+
+
+@app.post("/api/v1/channels/discovered/{chat_id}")
+async def channels_promote_discovered(chat_id: str, _: dict = Depends(require_admin)) -> dict:
+    return promote_discovered(chat_id)
+
+
 @app.post("/api/v1/channels/verify")
-async def channels_verify() -> dict:
-    channels = storage.list_channels(active_only=True)
+async def channels_verify(request: Request) -> dict:
+    user = auth.request_user(request)
+    channels = storage.list_channels_for_owner(user["id"], active_only=True)
     if not channels:
-        return {"status": "empty", "message": "В реестре нет активных каналов", "results": []}
+        return {"status": "empty", "message": "Нет доступных активных каналов", "results": []}
 
     results = await verify_channels(channels)
     ok = sum(1 for r in results if r["status"] == "ok")
@@ -344,6 +412,9 @@ async def plans_add_item(payload: PlanItemPayload, request: Request) -> dict:
         raise HTTPException(status_code=400, detail="Заполните заголовок и текст")
 
     channel_ids = parse_channel_ids(payload.channel_ids)
+    invalid = storage.validate_channel_ids_for_owner(user["id"], channel_ids)
+    if invalid:
+        raise HTTPException(status_code=400, detail=invalid)
     image_name = ""
     if payload.image:
         saved = save_image(payload.image, payload.image_name)
@@ -402,6 +473,9 @@ async def plans_update_item(item_id: int, payload: PlanItemUpdatePayload, reques
             image_name = ""
 
     channel_ids = parse_channel_ids(payload.channel_ids)
+    invalid = storage.validate_channel_ids_for_owner(user["id"], channel_ids)
+    if invalid:
+        raise HTTPException(status_code=400, detail=invalid)
     try:
         item = storage.update_plan_item(
             user["id"],
@@ -554,83 +628,75 @@ async def run(run_id: int, request: Request) -> dict:
 async def admin_users(_: dict = Depends(require_admin)) -> dict:
     items = []
     for user in storage.list_users():
+        if user.get("role") != "curator" or not user.get("email"):
+            continue
         item = auth.profile(user, include_token=False)
+        item["channel_ids"] = storage.list_curator_channel_ids(user["id"])
         items.append(item)
     return {"items": items}
 
 
 @app.post("/api/v1/admin/users")
-async def admin_add_user(payload: UserPayload, admin: dict = Depends(require_admin)) -> dict:
-    if payload.role == "admin" and not storage.is_chief(admin):
-        raise HTTPException(status_code=403, detail="Назначать администраторов может только главный администратор")
-    user = storage.add_user_placeholder(payload.identifier, payload.first_name)
-    if user is None:
-        raise HTTPException(status_code=400, detail="Укажите телефон или ID пользователя MAX")
-    was_existing = bool(user.get("has_access"))
-    if payload.role == "admin" and not storage.is_admin(user):
-        user = storage.set_role(user["id"], "admin") or user
-    if payload.has_access and not was_existing:
-        user = storage.grant_access(user["id"]) or user
+async def admin_add_curator(payload: CuratorPayload, _: dict = Depends(require_admin)) -> dict:
+    first_name, last_name, email, channel_ids, phone, max_user_id = _curator_fields(payload)
+    record_id = storage.add_curator(
+        first_name, last_name, email, channel_ids, phone=phone, user_id=max_user_id
+    )
+    user = storage.get_user_by_id(record_id)
     if user and user.get("user_id"):
-        if payload.role == "admin":
-            await notifier.notify_admin_added(user)
-        elif payload.has_access:
-            await notifier.notify_access_granted(user)
-    return {"status": "created", "item": auth.profile(user, include_token=False)}
+        await notifier.notify_access_granted(user)
+    item = auth.profile(user, include_token=False)
+    item["channel_ids"] = storage.list_curator_channel_ids(record_id)
+    return {"status": "created", "item": item}
+
+
+@app.put("/api/v1/admin/users/{record_id}")
+async def admin_edit_curator(
+    record_id: int, payload: CuratorPayload, _: dict = Depends(require_admin)
+) -> dict:
+    target = storage.get_user_by_id(record_id)
+    if target is None:
+        raise NotFoundError("Куратор не найден")
+    if storage.is_chief(target):
+        raise HTTPException(status_code=400, detail="Нельзя изменить главного администратора")
+    first_name, last_name, email, channel_ids, phone, max_user_id = _curator_fields(payload, record_id)
+    user = storage.update_curator(
+        record_id, first_name, last_name, email, channel_ids, phone=phone, user_id=max_user_id
+    )
+    item = auth.profile(user, include_token=False) if user else None
+    if item:
+        item["channel_ids"] = storage.list_curator_channel_ids(record_id)
+    return {"status": "updated", "item": item}
 
 
 @app.post("/api/v1/admin/users/{record_id}/access")
 async def admin_set_access(
-    record_id: int, payload: AccessPayload, admin: dict = Depends(require_admin)
+    record_id: int, payload: AccessPayload, _: dict = Depends(require_admin)
 ) -> dict:
     target = storage.get_user_by_id(record_id)
     if target is None:
-        raise NotFoundError("Пользователь не найден")
-    if storage.is_chief(target) and not payload.has_access:
+        raise NotFoundError("Куратор не найден")
+    if storage.is_chief(target):
         raise HTTPException(status_code=400, detail="Нельзя отозвать доступ у главного администратора")
-    if storage.is_admin(target) and not storage.is_chief(admin):
-        raise HTTPException(status_code=403, detail="Отозвать доступ администратору может только главный администратор")
     user = storage.grant_access(record_id) if payload.has_access else storage.revoke_access(record_id)
     if user and user.get("user_id"):
         if payload.has_access:
             await notifier.notify_access_granted(user)
         else:
             await notifier.notify_access_revoked(user)
-    return {"status": "updated", "item": auth.profile(user, include_token=False) if user else None}
-
-
-@app.post("/api/v1/admin/users/{record_id}/role")
-async def admin_set_role(
-    record_id: int, payload: RolePayload, admin: dict = Depends(require_admin)
-) -> dict:
-    target = storage.get_user_by_id(record_id)
-    if target is None:
-        raise NotFoundError("Пользователь не найден")
-    if storage.is_chief(target):
-        raise HTTPException(status_code=400, detail="Нельзя изменить роль главного администратора")
-    if payload.role not in ("admin", "user"):
-        raise HTTPException(status_code=400, detail="Недопустимая роль")
-    if not storage.is_chief(admin) and payload.role == "admin":
-        raise HTTPException(status_code=403, detail="Назначать администраторов может только главный администратор")
-    was_admin = storage.is_admin(target)
-    user = storage.set_role(record_id, payload.role)
-    if user and user.get("user_id"):
-        if payload.role == "admin" and not was_admin:
-            await notifier.notify_admin_added(user)
-        elif payload.role == "user" and was_admin:
-            await notifier.notify_admin_removed(user)
-    return {"status": "updated", "item": auth.profile(user, include_token=False) if user else None}
+    item = auth.profile(user, include_token=False) if user else None
+    if item:
+        item["channel_ids"] = storage.list_curator_channel_ids(record_id)
+    return {"status": "updated", "item": item}
 
 
 @app.delete("/api/v1/admin/users/{record_id}")
-async def admin_delete_user(record_id: int, admin: dict = Depends(require_admin)) -> dict:
+async def admin_delete_user(record_id: int, _: dict = Depends(require_admin)) -> dict:
     target = storage.get_user_by_id(record_id)
     if target is None:
-        raise NotFoundError("Пользователь не найден")
+        raise NotFoundError("Куратор не найден")
     if storage.is_chief(target):
         raise HTTPException(status_code=400, detail="Нельзя удалить главного администратора")
-    if storage.is_admin(target) and not storage.is_chief(admin):
-        raise HTTPException(status_code=403, detail="Удалить администратора может только главный администратор")
     storage.delete_user(record_id)
     if target.get("user_id"):
         await notifier.notify_user_deleted(target)

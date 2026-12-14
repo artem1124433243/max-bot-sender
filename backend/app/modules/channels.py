@@ -38,14 +38,41 @@ def _cell(row: list, idx: Optional[int]) -> str:
     return str(row[idx]).strip() if idx is not None and idx < len(row) else ""
 
 
-def validate_channel(title: str, max_chat_id: str, curator_email: str = "") -> Optional[str]:
+def validate_channel(
+    title: str, max_chat_id: str, curator_email: str = "", link: str = ""
+) -> Optional[str]:
     if not title:
         return "Укажите название канала"
-    if not max_chat_id or not CHAT_ID_RE.match(max_chat_id):
+    if not max_chat_id and not link:
+        return "Укажите ссылку на канал или ID канала"
+    if max_chat_id and not CHAT_ID_RE.match(max_chat_id):
         return "Идентификатор канала должен быть числом"
     if curator_email and not EMAIL_RE.match(curator_email):
         return "Некорректный email куратора"
+    if link and not re.match(r"^https?://", link):
+        return "Ссылка на канал должна начинаться с http:// или https://"
     return None
+
+
+def _normalize_link(link: str) -> str:
+    return (link or "").strip().rstrip("/").lower()
+
+
+def _resolve_link(link: str) -> Optional[dict]:
+    value = _normalize_link(link)
+    if not value:
+        return None
+    for item in storage.list_discovered_channels():
+        if _normalize_link(item.get("link") or "") == value:
+            return item
+    return None
+
+
+def _link_error() -> ChannelError:
+    return ChannelError(
+        "Не удалось определить ID по ссылке: MAX не отдаёт ID канала по ссылке. "
+        "Добавьте бота администратором в канал — ID появится в разделе «Найдены ботом»."
+    )
 
 
 def load_registry(path: Optional[Path] = None) -> dict:
@@ -119,14 +146,23 @@ def load_registry(path: Optional[Path] = None) -> dict:
 def add_channel(payload: dict) -> dict:
     title = (payload.get("title") or "").strip()
     max_chat_id = (payload.get("max_chat_id") or "").strip()
+    link = (payload.get("link") or "").strip()
     organization = (payload.get("organization") or "").strip()
     curator_email = (payload.get("curator_email") or "").strip()
-    error = validate_channel(title, max_chat_id, curator_email)
+    error = validate_channel(title, max_chat_id, curator_email, link)
     if error:
         raise ChannelError(error)
+    if not max_chat_id:
+        found = _resolve_link(link)
+        if found is None:
+            raise _link_error()
+        max_chat_id = str(found["chat_id"])
+        link = found.get("link") or link
     if any(item["max_chat_id"] == max_chat_id for item in storage.list_channels()):
         raise ChannelError("Канал с таким идентификатором уже есть в реестре")
-    channel_id = storage.add_channel(title, max_chat_id, organization, curator_email)
+    channel_id = storage.add_channel(
+        title, max_chat_id, organization, curator_email, link=link
+    )
     return {"status": "created", "item": storage.get_channel(channel_id)}
 
 
@@ -136,11 +172,18 @@ def edit_channel(channel_id: int, payload: dict) -> dict:
         raise ChannelError("Канал не найден")
     title = (payload.get("title", current["title"]) or "").strip()
     max_chat_id = (payload.get("max_chat_id", current["max_chat_id"]) or "").strip()
+    link = (payload.get("link", current.get("link") or "") or "").strip()
     organization = (payload.get("organization", current.get("organization") or "") or "").strip()
     curator_email = (payload.get("curator_email", current.get("curator_email") or "") or "").strip()
-    error = validate_channel(title, max_chat_id, curator_email)
+    error = validate_channel(title, max_chat_id, curator_email, link)
     if error:
         raise ChannelError(error)
+    if not max_chat_id:
+        found = _resolve_link(link)
+        if found is None:
+            raise _link_error()
+        max_chat_id = str(found["chat_id"])
+        link = found.get("link") or link
     duplicate = next(
         (
             item
@@ -153,9 +196,29 @@ def edit_channel(channel_id: int, payload: dict) -> dict:
         raise ChannelError("Канал с таким идентификатором уже есть в реестре")
     active = payload.get("is_active", current.get("is_active", 1))
     item = storage.update_channel(
-        channel_id, title, max_chat_id, organization, curator_email, int(bool(active))
+        channel_id, title, max_chat_id, organization, curator_email, int(bool(active)), link=link
     )
     return {"status": "updated", "item": item}
+
+
+def promote_discovered(chat_id: str) -> dict:
+    found = storage.get_discovered_channel(chat_id)
+    if found is None:
+        raise ChannelError("Канал не найден среди обнаруженных ботом")
+    existing = next(
+        (item for item in storage.list_channels() if item["max_chat_id"] == str(found["chat_id"])),
+        None,
+    )
+    if existing is not None:
+        storage.delete_discovered_channel(chat_id)
+        return {"status": "exists", "item": existing}
+    channel_id = storage.add_channel(
+        found["title"],
+        str(found["chat_id"]),
+        link=found.get("link") or "",
+    )
+    storage.delete_discovered_channel(chat_id)
+    return {"status": "created", "item": storage.get_channel(channel_id)}
 
 
 def toggle_channel(channel_id: int, active: bool) -> dict:
@@ -173,3 +236,10 @@ def delete_channel(channel_id: int) -> dict:
         raise ChannelError("Канал уже участвовал в публикациях — отключите его вместо удаления")
     storage.delete_channel(channel_id)
     return {"status": "deleted"}
+
+
+def channel_ids_exist(channel_ids: Optional[list]) -> bool:
+    if not channel_ids:
+        return True
+    existing = {item["id"] for item in storage.list_channels()}
+    return all(int(channel_id) in existing for channel_id in channel_ids)

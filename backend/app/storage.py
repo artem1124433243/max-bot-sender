@@ -36,11 +36,15 @@ def _one(sql: str, params: tuple = ()) -> Optional[dict]:
 
 
 def is_admin(user: Optional[dict]) -> bool:
-    return bool(user and user.get("role") in ("chief_admin", "admin"))
+    return is_chief(user)
 
 
 def is_chief(user: Optional[dict]) -> bool:
     return bool(user and user.get("role") == "chief_admin")
+
+
+def normalize_email(value: Optional[str]) -> str:
+    return (value or "").strip().lower()
 
 
 def get_user(user_id: int) -> Optional[dict]:
@@ -62,6 +66,13 @@ def get_user_by_phone(phone: str) -> Optional[dict]:
     if not value:
         return None
     return _one("SELECT * FROM bot_users WHERE phone = ?", (value,))
+
+
+def get_user_by_email(email: str) -> Optional[dict]:
+    value = normalize_email(email)
+    if not value:
+        return None
+    return _one("SELECT * FROM bot_users WHERE lower(email) = ?", (value,))
 
 
 def delete_user(record_id: int) -> None:
@@ -122,7 +133,7 @@ def get_chief_admin() -> Optional[dict]:
 
 def list_users() -> list:
     return _query(
-        "SELECT * FROM bot_users ORDER BY CASE role WHEN 'chief_admin' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, id"
+        "SELECT * FROM bot_users ORDER BY CASE role WHEN 'chief_admin' THEN 0 ELSE 1 END, id"
     )
 
 
@@ -171,6 +182,8 @@ def update_user_profile(user_id: int, first_name: str = "", username: str = "") 
     if user is None:
         return {}
     if first_name or username:
+        if user.get("role") == "curator" and user.get("first_name"):
+            first_name = ""
         _execute(
             """
             UPDATE bot_users
@@ -194,7 +207,7 @@ def bind_phone(user_id: int, phone: str) -> Optional[dict]:
         user = get_or_create_user(user_id)
     chief = get_chief_admin()
     if chief is not None and normalize_phone(chief.get("phone")) == value and chief["id"] != user["id"]:
-        if user.get("role") == "user" and not user.get("has_access"):
+        if user.get("role") == "curator" and not user.get("has_access"):
             _execute("DELETE FROM bot_users WHERE id = ?", (user["id"],))
             _execute(
                 """
@@ -213,7 +226,7 @@ def bind_phone(user_id: int, phone: str) -> Optional[dict]:
     )
     target = get_user_by_phone(value)
     if target is not None and target["id"] != user["id"] and not target.get("user_id"):
-        if user.get("role") == "user" and not user.get("has_access"):
+        if user.get("role") == "curator" and not user.get("has_access"):
             _execute("DELETE FROM bot_users WHERE id = ?", (user["id"],))
         _execute(
             """
@@ -271,19 +284,187 @@ def revoke_access(record_id: int) -> Optional[dict]:
     return get_user_by_id(record_id)
 
 
-def set_role(record_id: int, role: str) -> Optional[dict]:
-    if role not in ("admin", "user"):
-        return get_user_by_id(record_id)
+def bind_curator_email(user_id: int, email: str) -> Optional[dict]:
+    value = normalize_email(email)
+    if not value:
+        return None
+    target = get_user_by_email(value)
+    if target is None or target.get("role") != "curator":
+        return None
+    if target.get("user_id") not in (None, user_id):
+        return None
+    user = get_user(user_id)
+    if user is not None and user["id"] != target["id"]:
+        if user.get("has_access"):
+            return None
+        _execute("DELETE FROM bot_users WHERE id = ?", (user["id"],))
     _execute(
         """
         UPDATE bot_users
-        SET role = ?, has_access = CASE WHEN ? = 'admin' THEN 1 ELSE has_access END,
+        SET user_id = ?, first_name = COALESCE(NULLIF(first_name, ''), NULLIF(?, '')),
             updated_at = datetime('now', 'localtime')
-        WHERE id = ? AND role <> 'chief_admin'
+        WHERE id = ?
         """,
-        (role, role, record_id),
+        (user_id, (user or {}).get("first_name") or "", target["id"]),
     )
+    return get_user(user_id)
+
+
+def add_curator(
+    first_name: str,
+    last_name: str,
+    email: str,
+    channel_ids: Optional[list] = None,
+    has_access: bool = True,
+    phone: str = "",
+    user_id: Optional[int] = None,
+) -> int:
+    record_id = _execute(
+        """
+        INSERT INTO bot_users (first_name, last_name, email, phone, user_id, token, role, has_access)
+        VALUES (?, ?, ?, ?, ?, ?, 'curator', ?)
+        """,
+        (
+            first_name,
+            last_name,
+            normalize_email(email),
+            phone or None,
+            user_id,
+            new_token(),
+            1 if has_access else 0,
+        ),
+    )
+    set_curator_channels(record_id, channel_ids or [])
+    return record_id
+
+
+def update_curator(
+    record_id: int,
+    first_name: str,
+    last_name: str,
+    email: str,
+    channel_ids: Optional[list] = None,
+    phone: str = "",
+    user_id: Optional[int] = None,
+) -> Optional[dict]:
+    _execute(
+        """
+        UPDATE bot_users
+        SET first_name = ?, last_name = ?, email = ?, phone = ?, user_id = ?,
+            updated_at = datetime('now', 'localtime')
+        WHERE id = ? AND role = 'curator'
+        """,
+        (first_name, last_name, normalize_email(email), phone or None, user_id, record_id),
+    )
+    if channel_ids is not None:
+        set_curator_channels(record_id, channel_ids)
     return get_user_by_id(record_id)
+
+
+def set_curator_channels(record_id: int, channel_ids: list) -> None:
+    conn = connect(settings.db.path)
+    try:
+        conn.execute("DELETE FROM curator_channels WHERE record_id = ?", (record_id,))
+        conn.executemany(
+            "INSERT OR IGNORE INTO curator_channels (record_id, channel_id) VALUES (?, ?)",
+            [(record_id, int(channel_id)) for channel_id in channel_ids],
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def list_curator_channel_ids(record_id: int) -> list:
+    return [
+        row["channel_id"]
+        for row in _query(
+            "SELECT channel_id FROM curator_channels WHERE record_id = ? ORDER BY channel_id",
+            (record_id,),
+        )
+    ]
+
+
+def curator_channel_ids(owner_id: int) -> Optional[set]:
+    user = get_user_by_id(owner_id)
+    if is_chief(user):
+        return None
+    if user is None or user.get("role") != "curator":
+        return set()
+    return set(list_curator_channel_ids(owner_id))
+
+
+def list_channels_for_owner(owner_id: int, active_only: bool = False) -> list:
+    allowed = curator_channel_ids(owner_id)
+    if allowed is None:
+        return list_channels(active_only=active_only)
+    if not allowed:
+        return []
+    placeholders = ",".join("?" for _ in allowed)
+    sql = f"SELECT * FROM channels WHERE id IN ({placeholders})"
+    if active_only:
+        sql += " AND is_active = 1"
+    return _query(sql + " ORDER BY title", tuple(sorted(allowed)))
+
+
+def count_channels_for_owner(owner_id: int, active_only: bool = True) -> int:
+    allowed = curator_channel_ids(owner_id)
+    if allowed is None:
+        return count_channels(active_only=active_only)
+    if not allowed:
+        return 0
+    placeholders = ",".join("?" for _ in allowed)
+    sql = f"SELECT COUNT(*) AS total FROM channels WHERE id IN ({placeholders})"
+    if active_only:
+        sql += " AND is_active = 1"
+    return _query(sql, tuple(sorted(allowed)))[0]["total"]
+
+
+def channels_by_ids_for_owner(owner_id: int, ids: list) -> list:
+    channels = channels_by_ids(ids)
+    allowed = curator_channel_ids(owner_id)
+    if allowed is None:
+        return channels
+    return [channel for channel in channels if channel["id"] in allowed]
+
+
+def validate_channel_ids_for_owner(owner_id: int, channel_ids: Optional[list]) -> Optional[str]:
+    allowed = curator_channel_ids(owner_id)
+    if allowed is None or not channel_ids:
+        return None
+    current = {item["id"] for item in list_channels()}
+    if any(channel_id not in allowed for channel_id in channel_ids):
+        if any(channel_id not in current for channel_id in channel_ids):
+            return "Канал не найден"
+        return "Канал не назначен вам как куратору"
+    return None
+
+
+def discover_channel(chat_id: str, title: str, link: str = "", is_channel: bool = False) -> dict:
+    _execute(
+        """
+        INSERT INTO discovered_channels (chat_id, title, link, is_channel, discovered_at)
+        VALUES (?, ?, ?, ?, datetime('now', 'localtime'))
+        ON CONFLICT(chat_id) DO UPDATE SET
+            title = excluded.title,
+            link = COALESCE(NULLIF(excluded.link, ''), discovered_channels.link),
+            is_channel = excluded.is_channel,
+            discovered_at = datetime('now', 'localtime')
+        """,
+        (str(chat_id), title or f"Канал {chat_id}", link or "", 1 if is_channel else 0),
+    )
+    return get_discovered_channel(str(chat_id))
+
+
+def get_discovered_channel(chat_id: str) -> Optional[dict]:
+    return _one("SELECT * FROM discovered_channels WHERE chat_id = ?", (str(chat_id),))
+
+
+def list_discovered_channels() -> list:
+    return _query("SELECT * FROM discovered_channels ORDER BY discovered_at DESC, chat_id")
+
+
+def delete_discovered_channel(chat_id: str) -> None:
+    _execute("DELETE FROM discovered_channels WHERE chat_id = ?", (str(chat_id),))
 
 
 def find_user(identifier: str) -> Optional[dict]:
@@ -331,13 +512,14 @@ def add_channel(
     max_chat_id: str,
     organization: str = "",
     curator_email: str = "",
+    link: str = "",
 ) -> int:
     return _execute(
         """
-        INSERT INTO channels (title, max_chat_id, organization, curator_email)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO channels (title, max_chat_id, link, organization, curator_email)
+        VALUES (?, ?, ?, ?, ?)
         """,
-        (title, max_chat_id, organization, curator_email),
+        (title, max_chat_id, link or "", organization, curator_email),
     )
 
 
@@ -348,14 +530,15 @@ def update_channel(
     organization: str = "",
     curator_email: str = "",
     is_active: int = 1,
+    link: str = "",
 ) -> Optional[dict]:
     _execute(
         """
         UPDATE channels
-        SET title = ?, max_chat_id = ?, organization = ?, curator_email = ?, is_active = ?
+        SET title = ?, max_chat_id = ?, link = ?, organization = ?, curator_email = ?, is_active = ?
         WHERE id = ?
         """,
-        (title, max_chat_id, organization, curator_email, 1 if is_active else 0, channel_id),
+        (title, max_chat_id, link or "", organization, curator_email, 1 if is_active else 0, channel_id),
     )
     return get_channel(channel_id)
 
@@ -414,19 +597,21 @@ def upsert_channel(
     max_chat_id: str,
     organization: str = "",
     curator_email: str = "",
+    link: str = "",
 ) -> int:
     conn = connect(settings.db.path)
     try:
         conn.execute(
             """
-            INSERT INTO channels (title, max_chat_id, organization, curator_email)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO channels (title, max_chat_id, link, organization, curator_email)
+            VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(max_chat_id) DO UPDATE SET
                 title = excluded.title,
+                link = COALESCE(NULLIF(excluded.link, ''), channels.link),
                 organization = excluded.organization,
                 curator_email = excluded.curator_email
             """,
-            (title, max_chat_id, organization, curator_email),
+            (title, max_chat_id, link or "", organization, curator_email),
         )
         conn.commit()
         row = conn.execute(

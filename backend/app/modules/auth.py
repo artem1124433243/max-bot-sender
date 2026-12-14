@@ -68,8 +68,10 @@ def profile(user: dict, include_token: bool = True) -> dict:
         "user_id": user.get("user_id"),
         "phone": user.get("phone") or "",
         "first_name": user.get("first_name") or "",
+        "last_name": user.get("last_name") or "",
+        "email": user.get("email") or "",
         "username": user.get("username") or "",
-        "role": user.get("role") or "user",
+        "role": user.get("role") or "curator",
         "has_access": bool(user.get("has_access")),
         "is_admin": storage.is_admin(user),
         "is_chief": storage.is_chief(user),
@@ -136,8 +138,8 @@ def request_user(request) -> dict:
 
 def require_admin(request) -> dict:
     user = request_user(request)
-    if not storage.is_admin(user):
-        raise ForbiddenError("Недостаточно прав")
+    if not storage.is_chief(user):
+        raise ForbiddenError("Действие доступно только главному администратору")
     return user
 
 
