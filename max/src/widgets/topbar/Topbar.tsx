@@ -1,0 +1,40 @@
+import type { ReactNode } from 'react';
+import { useNow } from '@/shared/hooks/useNow';
+import { formatDateTime } from '@/shared/lib/date';
+import styles from './Topbar.module.css';
+
+const A = '/design';
+
+interface TopbarProps {
+  title: string;
+  subtitle: string;
+  size?: 'lg' | 'xl';
+  online?: boolean;
+  actions?: ReactNode;
+}
+
+export function Topbar({ title, subtitle, size = 'xl', online = true, actions }: TopbarProps) {
+  const now = useNow();
+
+  return (
+    <header className={styles.topbar}>
+      <div className={styles.titleBlock}>
+        <h1 className={size === 'lg' ? `${styles.title} ${styles.titleLg}` : styles.title}>{title}</h1>
+        <p className={styles.subtitle}>{subtitle}</p>
+      </div>
+
+      <div className={styles.right}>
+        <span className={styles.systemBadge}>
+          <span className={online ? styles.systemDot : `${styles.systemDot} ${styles.systemDotOff}`} />
+          {online ? 'Система работает' : 'Система не работает'}
+        </span>
+        <span className={styles.divider} aria-hidden="true" />
+        <time className={styles.clock} dateTime={now.toISOString()}>
+          <img src={`${A}/icon-clock.png`} alt="" width={20} height={20} />
+          {formatDateTime(now)}
+        </time>
+        {actions}
+      </div>
+    </header>
+  );
+}

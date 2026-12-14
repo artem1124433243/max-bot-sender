@@ -1,0 +1,178 @@
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 264px;
+  border-radius: 21px;
+  padding: 0 28px 26px 0;
+}
+
+.green {
+  background: #e2f5ef;
+}
+
+.pink {
+  background: #f8e9f2;
+}
+
+.blue {
+  background: #e4edf6;
+}
+
+.badge {
+  position: absolute;
+  top: 31px;
+  right: 28px;
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font-size: 19px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.success {
+  background: #eef9f4;
+  color: #2e9e63;
+}
+
+.danger {
+  background: #fdf1f6;
+  color: #d3486b;
+}
+
+.info {
+  background: #eef4fc;
+  color: #3b6fd4;
+}
+
+.art {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 293px;
+  pointer-events: none;
+}
+
+.art img {
+  display: block;
+  height: 100%;
+  width: auto;
+}
+
+.body {
+  margin-left: 309px;
+  max-width: 430px;
+  display: flex;
+  flex-direction: column;
+}
+
+.title {
+  margin: 0;
+  font-size: 32px;
+  line-height: 43px;
+  font-weight: 700;
+  color: #142243;
+}
+
+.caption {
+  margin: 0;
+  font-size: 24px;
+  line-height: 35px;
+  color: #66748f;
+}
+
+@media (max-width: 1400px) {
+  .hero {
+    height: 240px;
+    padding-bottom: 22px;
+  }
+
+  .art {
+    height: 268px;
+  }
+
+  .body {
+    margin-left: 268px;
+    max-width: 360px;
+  }
+
+  .title {
+    font-size: 28px;
+    line-height: 38px;
+  }
+
+  .caption {
+    font-size: 21px;
+    line-height: 31px;
+  }
+
+  .badge {
+    top: 26px;
+    right: 24px;
+    height: 36px;
+    padding: 0 20px;
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .hero {
+    padding-right: 20px;
+  }
+
+  .body {
+    margin-left: 210px;
+    max-width: none;
+  }
+
+  .art {
+    height: 230px;
+  }
+
+  .badge {
+    top: 16px;
+    right: 16px;
+  }
+}
+
+@media (max-width: 760px) {
+  .hero {
+    height: auto;
+    min-height: 168px;
+    padding: 20px 20px 20px 150px;
+  }
+
+  .art {
+    height: 170px;
+    top: 0;
+    bottom: auto;
+    left: -14px;
+  }
+
+  .body {
+    margin-left: 0;
+    max-width: none;
+  }
+
+  .title {
+    font-size: 22px;
+    line-height: 28px;
+  }
+
+  .caption {
+    font-size: 17px;
+    line-height: 24px;
+  }
+
+  .badge {
+    top: 12px;
+    right: 12px;
+    height: 30px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+}

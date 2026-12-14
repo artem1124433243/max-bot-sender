@@ -1,0 +1,123 @@
+.card {
+  background: #ffffff;
+  border-radius: 27px;
+  padding: 38px 40px 44px;
+  min-height: 640px;
+  box-shadow: 0 2px 14px rgba(20, 34, 67, 0.05);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.title {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #142243;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 52px;
+  padding: 0 28px;
+  border-radius: 999px;
+  background: #fbd7e5;
+  color: #b02a3c;
+  font-size: 21px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.channel {
+  margin: 10px 0 40px;
+  font-size: 22px;
+  line-height: 1.4;
+  color: #3f5375;
+}
+
+.sectionTitle {
+  margin: 0 0 26px;
+  font-size: 24px;
+  font-weight: 700;
+  color: #142243;
+}
+
+.rows {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.term {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.4;
+  color: #3f5375;
+  flex-shrink: 0;
+}
+
+.term svg {
+  flex-shrink: 0;
+}
+
+.term::after {
+  content: ':';
+}
+
+.value {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.4;
+  color: #142243;
+  padding-top: 1px;
+}
+
+.empty {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.5;
+  color: #6b7a99;
+}
+
+@media (max-width: 1400px) {
+  .card {
+    padding: 28px 26px 32px;
+    min-height: 480px;
+  }
+
+  .title {
+    font-size: 26px;
+  }
+
+  .badge {
+    height: 44px;
+    padding: 0 20px;
+    font-size: 17px;
+  }
+
+  .channel,
+  .term,
+  .value {
+    font-size: 18px;
+  }
+
+  .sectionTitle {
+    font-size: 20px;
+  }
+}

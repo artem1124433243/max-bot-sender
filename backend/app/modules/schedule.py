@@ -13,6 +13,14 @@ def seconds_until(hour: int, minute: int) -> float:
     return (next_run - now).total_seconds()
 
 
+def next_run_at(hour: int, minute: int) -> str:
+    now = datetime.now()
+    target = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if target <= now:
+        target += timedelta(days=1)
+    return target.isoformat(timespec="minutes")
+
+
 async def run_daily(hour: int, minute: int, job) -> None:
     while True:
         delay = seconds_until(hour, minute)

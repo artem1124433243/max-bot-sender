@@ -20,6 +20,7 @@ class AppSettings(BaseModel):
     env: str = "local"
     debug: bool = False
     timezone: str = "Asia/Yekaterinburg"
+    require_auth: bool = False
 
 
 class ApiSettings(BaseModel):

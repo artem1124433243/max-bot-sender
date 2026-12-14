@@ -1,0 +1,73 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  flex-shrink: 0;
+  background: #e4edf6;
+  padding: 0 17px 0 19px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.brand {
+  padding: 37px 0 0 6px;
+}
+
+.logo {
+  display: block;
+  width: 177px;
+  height: auto;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 64px;
+}
+
+.navItem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  padding: 20px 0;
+  border-radius: 12px;
+  color: #2b3448;
+  font-size: 22px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.navItem img {
+  display: block;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.navItem:hover {
+  background: #d9e4f0;
+}
+
+.active {
+  background: #dae5f2;
+  color: #35599e;
+  font-weight: 600;
+}
+
+.active::before {
+  content: '';
+  position: absolute;
+  left: -19px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 11px;
+  height: 62px;
+  border-radius: 0 6px 6px 0;
+  background: #527aca;
+}

@@ -1,0 +1,101 @@
+.topbar {
+  display: flex;
+  align-items: flex-start;
+  gap: 27px;
+}
+
+.titleBlock {
+  flex: 0 0 auto;
+}
+
+.title {
+  margin: 0;
+  font-size: 52px;
+  font-weight: 700;
+  color: #142243;
+  line-height: 1.1;
+}
+
+.titleLg {
+  font-size: 50px;
+}
+
+.subtitle {
+  margin: 8px 0 0;
+  font-size: 24px;
+  line-height: 1.3;
+  color: #6b7280;
+  white-space: nowrap;
+}
+
+.right {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  margin-left: auto;
+}
+
+.divider {
+  width: 1px;
+  height: 27px;
+  background: #d5e2f0;
+}
+
+.systemBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 18px;
+  color: #2b3448;
+  white-space: nowrap;
+}
+
+.systemDot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #34c26b;
+}
+
+.systemDotOff {
+  background: #d64552;
+}
+
+.clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  color: #2b3448;
+  white-space: nowrap;
+}
+
+.clock img {
+  display: block;
+  flex-shrink: 0;
+}
+
+@media (max-width: 1400px) {
+  .subtitle {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 760px) {
+  .title {
+    font-size: 34px;
+  }
+
+  .subtitle {
+    font-size: 18px;
+  }
+
+  .systemBadge,
+  .divider {
+    display: none;
+  }
+
+  .right {
+    margin-left: 0;
+  }
+}

@@ -1,0 +1,32 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.filter {
+  display: inline-flex;
+  align-items: center;
+  height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #e4edf6;
+  color: #142243;
+  font-size: 18px;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.filter:hover {
+  background: #d8e5f4;
+}
+
+.filterActive {
+  background: #527aca;
+  color: #ffffff;
+}
+
+.filterActive:hover {
+  background: #4a71c2;
+}

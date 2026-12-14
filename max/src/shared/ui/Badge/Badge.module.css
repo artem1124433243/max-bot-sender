@@ -1,0 +1,42 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-weight: 500;
+}
+
+.md {
+  height: 50px;
+  padding: 0 36px;
+  font-size: 18px;
+}
+
+.lg {
+  height: 52px;
+  padding: 0 36px;
+  font-size: 20px;
+}
+
+.sm {
+  height: 38px;
+  padding: 0 26px;
+  font-size: 17px;
+}
+
+.success {
+  background: #b1ead1;
+  color: #157a3d;
+}
+
+.danger {
+  background: #fbd7e5;
+  color: #b02a3c;
+}
+
+.info {
+  background: #d9e4f2;
+  color: #35599e;
+}
