@@ -1,0 +1,242 @@
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 352fr) minmax(0, 306fr) minmax(0, 571fr) auto;
+  gap: 16px;
+  margin-bottom: 30px;
+}
+
+/* ---------- Выпадающие фильтры ---------- */
+.dropdown {
+  position: relative;
+  min-width: 0;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  height: 58px;
+  min-width: 0;
+  padding: 0 48px 0 18px;
+  background: #e4edf6;
+  border: 1px solid #d6e1ed;
+  border-radius: 14px;
+  cursor: pointer;
+  list-style: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:hover {
+  background: #dbe6f2;
+}
+
+.dropdown[open] .summary {
+  border-color: #527aca;
+  background: #dbe6f2;
+}
+
+.label {
+  font-size: 13px;
+  color: #6b7280;
+  line-height: 1.2;
+}
+
+.value {
+  font-size: 16px;
+  font-weight: 600;
+  color: #142243;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.caret {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #142243;
+  display: flex;
+  transition: transform 0.15s ease;
+}
+
+.dropdown[open] .caret {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 100%;
+  z-index: 20;
+  padding: 12px 16px 6px;
+  background: #e4edf6;
+  border: 1px solid #d6e1ed;
+  border-radius: 14px;
+  box-shadow: 0 14px 32px rgba(20, 34, 67, 0.14);
+}
+
+.menuTitle {
+  margin-bottom: 4px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #142243;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  font-size: 16px;
+  color: #142243;
+  text-decoration: none;
+  border-radius: 8px;
+  transition: color 0.15s ease;
+}
+
+.option:hover {
+  color: #35599e;
+}
+
+.optionActive {
+  color: #527aca;
+  font-weight: 600;
+}
+
+/* ---------- Поиск и экспорт ---------- */
+.search,
+.export {
+  display: flex;
+  align-items: center;
+  height: 58px;
+  min-width: 0;
+  padding: 0 18px;
+  background: #e4edf6;
+  border: 1px solid #d6e1ed;
+  border-radius: 14px;
+  color: #142243;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background-color 0.15s ease;
+}
+
+.search:hover,
+.export:hover {
+  background: #dbe6f2;
+}
+
+.search {
+  gap: 10px;
+  color: #6b7280;
+  font-size: 16px;
+}
+
+.searchIcon {
+  display: flex;
+  color: #142243;
+}
+
+.export {
+  justify-content: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.export img {
+  display: block;
+  flex-shrink: 0;
+}
+
+@media (max-width: 1180px) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+}
+
+@media (max-width: 900px) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .search,
+  .export {
+    grid-column: 1 / -1;
+  }
+
+  .summary,
+  .search,
+  .export {
+    height: 56px;
+    border-radius: 12px;
+  }
+
+  .summary {
+    padding: 0 34px 0 14px;
+  }
+
+  .search,
+  .export {
+    padding: 0 16px;
+  }
+
+  .label {
+    font-size: 12px;
+  }
+
+  .value {
+    font-size: 15px;
+  }
+
+  .caret {
+    right: 14px;
+  }
+
+  .menu {
+    padding: 12px 14px 6px;
+    border-radius: 12px;
+  }
+
+  .menuTitle {
+    font-size: 17px;
+  }
+
+  .option {
+    height: 46px;
+    font-size: 15px;
+  }
+
+  .search {
+    gap: 10px;
+    font-size: 15px;
+  }
+
+  .searchIcon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .export {
+    gap: 8px;
+    font-size: 15px;
+  }
+
+  .export img {
+    width: 20px;
+    height: auto;
+  }
+}

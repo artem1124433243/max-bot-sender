@@ -1,0 +1,1 @@
+export { IssuesDetail } from './IssuesDetail';

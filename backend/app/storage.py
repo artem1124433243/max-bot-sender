@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Optional
 
 from .config import get_settings
@@ -48,6 +49,13 @@ def list_channels(active_only: bool = False) -> list:
     if active_only:
         sql += " WHERE is_active = 1"
     return _query(sql + " ORDER BY title")
+
+
+def count_channels(active_only: bool = True) -> int:
+    sql = "SELECT COUNT(*) AS total FROM channels"
+    if active_only:
+        sql += " WHERE is_active = 1"
+    return _query(sql)[0]["total"]
 
 
 def upsert_channel(title: str, max_chat_id: str, organization: str = "", curator_email: str = "") -> int:
@@ -110,6 +118,72 @@ def list_content_plans() -> list:
     return _query("SELECT * FROM content_plans ORDER BY period_start DESC")
 
 
+def add_plan_item(plan_id: int, publish_date: str, title: str, content: str) -> int:
+    conn = connect(settings.db.path)
+    try:
+        cursor = conn.execute(
+            """
+            INSERT INTO content_plan_items (plan_id, publish_date, title, content)
+            VALUES (?, ?, ?, ?)
+            """,
+            (plan_id, publish_date, title, content),
+        )
+        conn.execute(
+            """
+            UPDATE content_plans
+            SET period_start = MIN(period_start, ?),
+                period_end = MAX(period_end, ?)
+            WHERE id = ?
+            """,
+            (publish_date, publish_date, plan_id),
+        )
+        conn.commit()
+        return cursor.lastrowid
+    finally:
+        conn.close()
+
+
+def get_active_plan() -> Optional[dict]:
+    rows = _query("SELECT * FROM content_plans WHERE is_active = 1 ORDER BY id DESC LIMIT 1")
+    return rows[0] if rows else None
+
+
+def list_plan_items_with_stats(plan_id: int) -> list:
+    return _query(
+        """
+        SELECT items.*,
+               COUNT(publications.id) AS publications_total,
+               SUM(CASE WHEN publications.status = 'sent' THEN 1 ELSE 0 END) AS publications_sent,
+               SUM(CASE WHEN publications.status = 'failed' THEN 1 ELSE 0 END) AS publications_failed
+        FROM content_plan_items AS items
+        LEFT JOIN publications ON publications.item_id = items.id
+        WHERE items.plan_id = ?
+        GROUP BY items.id
+        ORDER BY items.publish_date, items.id
+        """,
+        (plan_id,),
+    )
+
+
+def publications_stats(publish_date: Optional[str] = None) -> dict:
+    sql = """
+        SELECT COUNT(*) AS total,
+               SUM(CASE WHEN status = 'sent' THEN 1 ELSE 0 END) AS sent,
+               SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
+        FROM publications
+    """
+    params = ()
+    if publish_date:
+        sql += " WHERE publish_date = ?"
+        params = (publish_date,)
+    row = _query(sql, params)[0]
+    return {
+        "total": row["total"] or 0,
+        "sent": row["sent"] or 0,
+        "failed": row["failed"] or 0,
+    }
+
+
 def get_plan_items(publish_date: str) -> list:
     return _query(
         """
@@ -150,7 +224,7 @@ def set_publication_status(
         SET status = ?,
             error = ?,
             max_message_id = ?,
-            sent_at = CASE WHEN ? = 'sent' THEN datetime('now') ELSE sent_at END
+            sent_at = CASE WHEN ? = 'sent' THEN datetime('now', 'localtime') ELSE sent_at END
         WHERE id = ?
         """,
         (status, error, max_message_id, status, publication_id),
@@ -164,9 +238,11 @@ def list_publications(
     limit: int = 100,
 ) -> list:
     sql = """
-        SELECT publications.*, channels.title AS channel_title
+        SELECT publications.*, channels.title AS channel_title,
+               content_plan_items.title AS item_title
         FROM publications
         JOIN channels ON channels.id = publications.channel_id
+        LEFT JOIN content_plan_items ON content_plan_items.id = publications.item_id
         WHERE 1 = 1
     """
     params = []
@@ -199,7 +275,7 @@ def finish_run(
     _execute(
         """
         UPDATE runs
-        SET finished_at = datetime('now'),
+        SET finished_at = datetime('now', 'localtime'),
             status = ?,
             channels_total = ?,
             channels_sent = ?,
@@ -227,8 +303,51 @@ def add_run_result(
     )
 
 
-def list_runs(limit: int = 50) -> list:
-    return _query("SELECT * FROM runs ORDER BY started_at DESC, id DESC LIMIT ?", (limit,))
+def _date_filter(value: str) -> Optional[str]:
+    value = value.strip()
+    if len(value) == 10 and value[4] == "-":
+        try:
+            return date.fromisoformat(value).isoformat()
+        except ValueError:
+            return None
+    if len(value) == 10 and value[2] == ".":
+        try:
+            return date.fromisoformat(f"{value[6:10]}-{value[3:5]}-{value[0:2]}").isoformat()
+        except ValueError:
+            return None
+    return None
+
+
+def list_runs(
+    limit: int = 50,
+    period_days: Optional[int] = None,
+    status: Optional[str] = None,
+    query: Optional[str] = None,
+) -> list:
+    sql = "SELECT * FROM runs WHERE 1 = 1"
+    params = []
+    if period_days:
+        sql += " AND started_at >= datetime('now', ?)"
+        params.append(f"-{int(period_days)} days")
+    if status == "ok":
+        sql += " AND channels_failed = 0"
+    elif status == "errors":
+        sql += " AND channels_failed > 0"
+    if query:
+        value = query.strip()
+        if value.isdigit():
+            sql += " AND id = ?"
+            params.append(int(value))
+        else:
+            target = _date_filter(value)
+            if target:
+                sql += " AND started_at LIKE ?"
+                params.append(f"{target}%")
+            else:
+                sql += " AND 0"
+    sql += " ORDER BY started_at DESC, id DESC LIMIT ?"
+    params.append(limit)
+    return _query(sql, tuple(params))
 
 
 def get_run(run_id: int) -> Optional[dict]:
@@ -239,11 +358,31 @@ def get_run(run_id: int) -> Optional[dict]:
 def list_run_results(run_id: int) -> list:
     return _query(
         """
-        SELECT run_results.*, channels.title AS channel_title
+        SELECT run_results.*, channels.title AS channel_title,
+               publications.content AS publication_content,
+               content_plan_items.title AS material_title,
+               content_plan_items.id AS item_id
         FROM run_results
         LEFT JOIN channels ON channels.id = run_results.channel_id
+        LEFT JOIN publications ON publications.id = run_results.publication_id
+        LEFT JOIN content_plan_items ON content_plan_items.id = publications.item_id
         WHERE run_results.run_id = ?
         ORDER BY run_results.id
+        """,
+        (run_id,),
+    )
+
+
+def list_run_publications(run_id: int) -> list:
+    return _query(
+        """
+        SELECT publications.*, channels.title AS channel_title
+        FROM publications
+        JOIN channels ON channels.id = publications.channel_id
+        WHERE publications.id IN (
+            SELECT publication_id FROM run_results WHERE run_id = ? AND publication_id IS NOT NULL
+        )
+        ORDER BY publications.id
         """,
         (run_id,),
     )

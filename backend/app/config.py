@@ -20,6 +20,8 @@ class AppSettings(BaseModel):
     env: str = "local"
     debug: bool = False
     timezone: str = "Asia/Yekaterinburg"
+    require_auth: bool = False
+    public_url: str = ""
 
 
 class ApiSettings(BaseModel):
@@ -37,6 +39,10 @@ class PlanSettings(PathSettings):
 
 class RegistrySettings(PathSettings):
     path: Path = BASE_DIR / "var" / "incoming" / "channels.xlsx"
+
+
+class JournalSettings(PathSettings):
+    path: Path = BASE_DIR / "var" / "journal" / "journal.csv"
 
 
 class MaxApiSettings(BaseModel):
@@ -73,6 +79,7 @@ class Settings(BaseSettings):
     db: DbSettings = Field(default_factory=DbSettings)
     plan: PlanSettings = Field(default_factory=PlanSettings)
     registry: RegistrySettings = Field(default_factory=RegistrySettings)
+    journal: JournalSettings = Field(default_factory=JournalSettings)
     max_api: MaxApiSettings = Field(default_factory=MaxApiSettings)
     mail: MailSettings = Field(default_factory=MailSettings)
     schedule: ScheduleSettings = Field(default_factory=ScheduleSettings)

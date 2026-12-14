@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Состояния робота на «Главной»</title>
+    <style>
+      :root {
+        --ink: #142243;
+        --muted: #6b7a99;
+        --line: #e2e8f4;
+        --bg: #f3f8ff;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 40px 48px 56px;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+      }
+      h1 { margin: 0 0 8px; font-size: 34px; }
+      .lead { margin: 0 0 28px; font-size: 16px; color: var(--muted); }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+      @media (max-width: 1200px) { .grid { grid-template-columns: 1fr; } }
+      .item { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+      .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+      .name { font-size: 17px; font-weight: 600; }
+      .url { font-family: Consolas, monospace; font-size: 13px; color: var(--muted); }
+      .shot { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+      .shot img { display: block; width: 100%; height: auto; }
+      .hint { margin-top: 12px; font-size: 14px; color: var(--muted); line-height: 1.45; }
+    </style>
+  </head>
+  <body>
+    <h1>Состояния робота на «Главной»</h1>
+    <p class="lead">
+      Четыре состояния карточки робота по макету: бейдж, заголовок и две строки подписи, без кнопок.
+      Клик по картинке — открыть скриншот 1920×1200 целиком.
+    </p>
+
+    <div class="grid">
+      <div class="item">
+        <div class="head"><span class="name">Успешно завершено</span><span class="url">/?robot=success</span></div>
+        <a class="shot" href="скриншот_главная_состояние_успех_1920x1200.png" target="_blank">
+          <img src="скриншот_главная_состояние_успех_1920x1200.png" alt="Состояние success" />
+        </a>
+        <div class="hint">Зелёная карточка, робот с галочкой, бейдж «Успешно завершено», «Обработано: 245» и «Успешных публикаций: 238».</div>
+      </div>
+
+      <div class="item">
+        <div class="head"><span class="name">Завершено с ошибками</span><span class="url">/?robot=error</span></div>
+        <a class="shot" href="скриншот_главная_состояние_ошибка_1920x1200.png" target="_blank">
+          <img src="скриншот_главная_состояние_ошибка_1920x1200.png" alt="Состояние error" />
+        </a>
+        <div class="hint">Розовая карточка, грустный робот с красным треугольником, бейдж «Завершено с ошибками», «Обработано: 245» и «Ошибки: 7».</div>
+      </div>
+
+      <div class="item">
+        <div class="head"><span class="name">Ожидает запуска</span><span class="url">/?robot=waiting</span></div>
+        <a class="shot" href="скриншот_главная_состояние_ожидание_1920x1200.png" target="_blank">
+          <img src="скриншот_главная_состояние_ожидание_1920x1200.png" alt="Состояние waiting" />
+        </a>
+        <div class="hint">Голубая карточка, робот с календарём, бейдж «Ожидает запуска», «Следующий запуск:» и время.</div>
+      </div>
+
+      <div class="item">
+        <div class="head"><span class="name">Выполняет обработку</span><span class="url">/?robot=processing</span></div>
+        <a class="shot" href="скриншот_главная_состояние_обработка_1920x1200.png" target="_blank">
+          <img src="скриншот_главная_состояние_обработка_1920x1200.png" alt="Состояние processing" />
+        </a>
+        <div class="hint">Голубая карточка, робот с шестерёнкой, бейдж «Выполняет обработку», «Обработано: 245» и «Успешных публикаций: 238».</div>
+      </div>
+    </div>
+  </body>
+</html>

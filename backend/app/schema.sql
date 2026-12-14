@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS content_plans (
     period_start TEXT NOT NULL,
     period_end TEXT NOT NULL,
     source_file TEXT,
-    uploaded_at TEXT NOT NULL DEFAULT (datetime('now')),
+    uploaded_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     is_active INTEGER NOT NULL DEFAULT 1
 );
 
@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS channels (
     organization TEXT,
     curator_email TEXT,
     is_active INTEGER NOT NULL DEFAULT 1,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
 CREATE TABLE IF NOT EXISTS publications (
@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS publications (
         CHECK (status IN ('pending', 'sent', 'failed', 'skipped')),
     error TEXT,
     max_message_id TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     sent_at TEXT
 );
 
@@ -48,7 +48,7 @@ CREATE INDEX IF NOT EXISTS idx_publications_status ON publications (status);
 
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    started_at TEXT NOT NULL DEFAULT (datetime('now')),
+    started_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     finished_at TEXT,
     status TEXT NOT NULL DEFAULT 'running'
         CHECK (status IN ('running', 'success', 'partial', 'blocked', 'failed')),
@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS run_results (
     channel_id INTEGER REFERENCES channels(id),
     status TEXT NOT NULL CHECK (status IN ('sent', 'failed', 'skipped')),
     message TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_run_results_run ON run_results (run_id);
