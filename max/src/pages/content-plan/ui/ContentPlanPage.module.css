@@ -524,8 +524,13 @@
 
 .modalGrid {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: 250px minmax(0, 1fr);
   gap: 16px;
+}
+
+.field input[type='datetime-local'] {
+  padding-right: 8px;
+  font-size: 16px;
 }
 
 .channelPicker {
