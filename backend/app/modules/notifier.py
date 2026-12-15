@@ -1,10 +1,12 @@
 import logging
+from html import escape
 
+from maxapi.enums import ParseMode
 from maxapi.types import ButtonsPayload, CallbackButton
 
 from .. import storage
 from ..config import get_settings
-from ..integrations.max import get_bot, to_dict
+from ..integrations.max import get_bot, get_logo_attachment, to_dict
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +20,14 @@ async def send_user_message(user_id: int, text: str) -> dict:
     if bot is None:
         return {"ok": False, "message": "Токен бота не задан"}
     try:
-        result = await bot.send_message(user_id=int(user_id), text=text)
+        logo = await get_logo_attachment()
+        attachments = [logo] if logo is not None else None
+        result = await bot.send_message(
+            user_id=int(user_id),
+            text=text,
+            attachments=attachments,
+            format=ParseMode.HTML,
+        )
         return {"ok": True, "data": to_dict(result)}
     except Exception as exc:
         logger.exception("Не удалось отправить сообщение пользователю %s", user_id)
@@ -30,8 +39,8 @@ async def notify_access_granted(user: dict) -> None:
         return
     await send_user_message(
         user["user_id"],
-        "Вам выдан доступ к боту публикаций.\n\n"
-        "Откройте меню /start — там кнопка «Панель» со ссылкой на вход.",
+        "<b>Вам выдан доступ к боту публикаций</b>\n\n"
+        "Откройте меню /start — там кнопка <b>«Панель»</b> со ссылкой на вход.",
     )
 
 
@@ -39,7 +48,8 @@ async def notify_access_revoked(user: dict) -> None:
     if not user or not user.get("user_id"):
         return
     await send_user_message(
-        user["user_id"], "Доступ к боту публикаций отозван. Обратитесь к администратору."
+        user["user_id"],
+        "<b>Доступ к боту публикаций отозван</b>\n\n<i>Обратитесь к администратору.</i>",
     )
 
 
@@ -48,8 +58,8 @@ async def notify_curator_added(user: dict) -> None:
         return
     await send_user_message(
         user["user_id"],
-        "Вам назначены каналы для публикаций в боте «Пульс».\n\n"
-        "Откройте /start — там кнопка «Панель» со ссылкой на вход и доступные каналы.",
+        "<b>Вам назначены каналы для публикаций</b>\n\n"
+        "Откройте /start — там кнопка <b>«Панель»</b> со ссылкой на вход и доступные каналы.",
     )
 
 
@@ -58,13 +68,15 @@ async def notify_channel_discovered(chat_id: str, title: str, link: str = "") ->
     if not chief or not chief.get("user_id"):
         return
     lines = [
-        "🆔 Бот добавлен в новый канал",
-        f"Название: {title or '—'}",
-        f"ID канала: {chat_id}",
+        "<b>🆔 Бот добавлен в новый канал</b>",
+        "",
+        f"<b>Название:</b> {escape(str(title or '—'))}",
+        f"<b>ID канала:</b> <code>{escape(str(chat_id))}</code>",
     ]
     if link:
-        lines.append(f"Ссылка: {link}")
-    lines.append("Добавить канал в реестр можно в разделе «Админка» панели.")
+        lines.append(f"<b>Ссылка:</b> {escape(str(link))}")
+    lines.append("")
+    lines.append("<i>Добавить канал в реестр можно в разделе «Админка» панели.</i>")
     await send_user_message(chief["user_id"], "\n".join(lines))
 
 
@@ -84,10 +96,10 @@ async def send_login_confirmation(user: dict, request_id: str, ip_mask: str, cit
     if bot is None:
         return {"ok": False, "message": "Токен бота не задан"}
     text = (
-        "🔐 Запрос на вход в панель публикаций\n\n"
-        f"IP: {ip_mask}\n"
-        f"Город: {city}\n\n"
-        "Подтвердите вход, если это вы. Иначе отклоните запрос."
+        "<b>🔐 Запрос на вход в панель публикаций</b>\n\n"
+        f"<b>IP:</b> <code>{escape(str(ip_mask))}</code>\n"
+        f"<b>Город:</b> {escape(str(city))}\n\n"
+        "<i>Подтвердите вход, если это вы. Иначе отклоните запрос.</i>"
     )
     buttons = ButtonsPayload(
         buttons=[
@@ -98,7 +110,15 @@ async def send_login_confirmation(user: dict, request_id: str, ip_mask: str, cit
         ]
     ).pack()
     try:
-        result = await bot.send_message(user_id=int(user_id), text=text, attachments=[buttons])
+        logo = await get_logo_attachment()
+        attachments = [logo] if logo is not None else []
+        attachments.append(buttons)
+        result = await bot.send_message(
+            user_id=int(user_id),
+            text=text,
+            attachments=attachments,
+            format=ParseMode.HTML,
+        )
         return {"ok": True, "data": to_dict(result)}
     except Exception as exc:
         logger.exception("Не удалось отправить запрос подтверждения входа")
@@ -109,5 +129,6 @@ async def notify_user_deleted(user: dict) -> None:
     if not user or not user.get("user_id"):
         return
     await send_user_message(
-        user["user_id"], "Вы удалены из бота публикаций. Доступ больше не действует."
+        user["user_id"],
+        "<b>Вы удалены из бота публикаций</b>\n\n<i>Доступ больше не действует.</i>",
     )

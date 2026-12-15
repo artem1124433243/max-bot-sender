@@ -1,9 +1,11 @@
 import asyncio
 import logging
 from datetime import date
+from html import escape
 from typing import Optional
 
 from maxapi import Dispatcher
+from maxapi.enums import ParseMode
 from maxapi.types import (
     BotCommand,
     ButtonsPayload,
@@ -14,7 +16,7 @@ from maxapi.types import (
 from .. import storage
 from ..config import get_settings
 from ..db import normalize_phone
-from ..integrations.max import get_bot, get_chat, to_dict
+from ..integrations.max import get_bot, get_chat, get_logo_attachment, reset_logo_attachment, to_dict
 from . import journal, notifier
 # from .mailer import notify_publication
 from .publications import publish_for_date
@@ -22,19 +24,71 @@ from .publications import publish_for_date
 logger = logging.getLogger(__name__)
 
 STATUS_LABELS = {
-    "success": "успешно",
-    "partial": "частично",
-    "failed": "с ошибками",
-    "blocked": "заблокирован",
-    "no_channels": "нет активных каналов",
-    "no_plan": "нет контент-плана",
-    "no_material": "нет материала на дату",
-    "no_plan_period": "план не покрывает дату",
+    "success": "✅ успешно",
+    "partial": "⚠️ частично",
+    "failed": "❌ с ошибками",
+    "blocked": "⛔ заблокирован",
+    "no_channels": "📭 нет активных каналов",
+    "no_plan": "📋 нет контент-плана",
+    "no_material": "📝 нет материала на дату",
+    "no_plan_period": "📅 план не покрывает дату",
+}
+
+JOURNAL_ICONS = {
+    "sent": "✅",
+    "failed": "❌",
+    "pending": "⏳",
+    "skipped": "⏭",
 }
 
 _dp = None
 _task = None
 _run_lock = asyncio.Lock()
+
+
+def _status_label(status: str) -> str:
+    return STATUS_LABELS.get(status, escape(str(status)))
+
+
+async def _message_attachments(keyboard=None) -> list:
+    logo = await get_logo_attachment()
+    attachments = [logo] if logo is not None else []
+    if keyboard is not None:
+        attachments.append(keyboard)
+    return attachments
+
+
+async def _send(event, text: str, keyboard=None):
+    for attempt in range(2):
+        attachments = await _message_attachments(keyboard)
+        try:
+            return await event.send(
+                text,
+                attachments=attachments or None,
+                format=ParseMode.HTML,
+            )
+        except Exception:
+            if attempt == 0 and attachments and await get_logo_attachment() is not None:
+                reset_logo_attachment()
+                continue
+            raise
+
+
+async def _answer(event, text: Optional[str] = None, keyboard=None, notification: Optional[str] = None):
+    for attempt in range(2):
+        attachments = await _message_attachments(keyboard)
+        try:
+            return await event.answer(
+                notification=notification,
+                new_text=text,
+                attachments=attachments,
+                format=ParseMode.HTML,
+            )
+        except Exception:
+            if attempt == 0 and attachments and await get_logo_attachment() is not None:
+                reset_logo_attachment()
+                continue
+            raise
 
 
 def _panel_url(token: str = "") -> str:
@@ -55,8 +109,10 @@ def _menu_buttons(user: dict, with_contact: bool = False):
             CallbackButton(text="📅 Контент-план", payload="plan"),
             CallbackButton(text="📓 Журнал", payload="journal"),
         ],
-        [CallbackButton(text="🖥 Панель", payload="panel")],
-        [CallbackButton(text="🔌 Проверить каналы", payload="verify")],
+        [
+            CallbackButton(text="🖥 Панель", payload="panel"),
+            CallbackButton(text="🔌 Проверить каналы", payload="verify"),
+        ],
     ]
     if user.get("role") == "chief_admin":
         rows.append([CallbackButton(text="🆔 ID каналов", payload="channels")])
@@ -80,27 +136,28 @@ def _contact_buttons():
 def _menu_text(user: dict) -> str:
     role = user.get("role")
     lines = [
-        "Пульс — робот публикаций",
+        "<b>Пульс</b> — робот публикаций",
         "",
         "Управляйте рассылкой кнопками ниже или командами:",
-        "/status — состояние робота",
-        "/run — запустить рассылку",
-        "/plan — контент-план",
-        "/journal — последние публикации",
+        "",
+        "• /status — состояние робота",
+        "• /run — запустить рассылку",
+        "• /plan — контент-план",
+        "• /journal — последние публикации",
     ]
     if role == "chief_admin":
-        lines.append("/channels — ID каналов и каналы, найденные ботом")
+        lines.append("• /channels — каналы и их ID")
         lines.append("")
-        lines.append("Вы главный администратор. Кураторы и каналы — в разделе «Админка» панели.")
+        lines.append("<i>Вы главный администратор. Кураторы и каналы — в разделе «Админка» панели.</i>")
     else:
         lines.append("")
-        lines.append("Доступные вам каналы и материалы — в панели.")
+        lines.append("<i>Доступные вам каналы и материалы — в панели.</i>")
     return "\n".join(lines)
 
 
 def _no_access_text() -> str:
     return (
-        "Доступ к боту публикаций не выдан.\n\n"
+        "<b>Доступ к боту публикаций не выдан</b>\n\n"
         "Если вы куратор, подтвердите телефон кнопкой ниже или обратитесь "
         "к главному администратору, чтобы указать ваш телефон или ID MAX."
     )
@@ -119,32 +176,38 @@ def _bind_email_text(text: str, command: str) -> str:
 def _channels_text() -> str:
     channels = storage.list_channels(active_only=False)
     discovered = storage.list_discovered_channels()
-    lines = ["🆔 Каналы и их ID"]
+    lines = ["<b>🆔 Каналы и их ID</b>"]
     if channels:
         lines.append("")
-        lines.append("Реестр:")
+        lines.append("<b>Реестр</b>")
         for channel in channels:
-            mark = "" if channel.get("is_active") else " (выключен)"
-            line = f"• {channel['title']} — ID {channel['max_chat_id']}{mark}"
+            mark = "" if channel.get("is_active") else " <i>(выключен)</i>"
+            title = escape(str(channel["title"]))
+            chat_id = escape(str(channel["max_chat_id"]))
+            line = f"• <b>{title}</b> — ID <code>{chat_id}</code>{mark}"
             if channel.get("link"):
-                line += f"\n  {channel['link']}"
+                link = escape(str(channel["link"]), quote=True)
+                line += f'\n  <a href="{link}">{link}</a>'
             lines.append(line)
     else:
         lines.append("")
-        lines.append("Реестр пока пуст.")
+        lines.append("<i>Реестр пока пуст.</i>")
     if discovered:
         lines.append("")
-        lines.append("Найдены ботом (добавьте в реестр в «Админке»):")
+        lines.append("<b>Найдены ботом</b> <i>(добавьте в реестр в «Админке»)</i>")
         for channel in discovered:
-            line = f"• {channel['title']} — ID {channel['chat_id']}"
+            title = escape(str(channel["title"]))
+            chat_id = escape(str(channel["chat_id"]))
+            line = f"• <b>{title}</b> — ID <code>{chat_id}</code>"
             if channel.get("link"):
-                line += f"\n  {channel['link']}"
+                link = escape(str(channel["link"]), quote=True)
+                line += f'\n  <a href="{link}">{link}</a>'
             lines.append(line)
     else:
         lines.append("")
         lines.append(
-            "Чтобы узнать ID канала, добавьте бота администратором в канал — "
-            "он пришлёт ID в этот чат."
+            "<i>Чтобы узнать ID канала, добавьте бота администратором в канал — "
+            "он пришлёт ID в этот чат.</i>"
         )
     return "\n".join(lines)
 
@@ -154,7 +217,7 @@ def _panel_text(user: dict) -> str:
     base = get_settings().app.public_url.rstrip("/")
     url = _panel_url(token)
     lines = [
-        "🖥 Панель управления",
+        "<b>🖥 Панель управления</b>",
         "",
         "Ссылка для быстрого входа в панель:",
     ]
@@ -164,9 +227,9 @@ def _panel_text(user: dict) -> str:
         lines.append("не настроена")
     lines.append("")
     lines.append(f"Ссылка на панель: {base or 'не настроена'}")
-    lines.append(f"Токен входа: {token or 'не указан'}")
+    lines.append(f"Токен входа: <code>{escape(token)}</code>" if token else "Токен входа: не указан")
     lines.append("")
-    lines.append("Никому не передавайте ссылку: она открывает личный доступ.")
+    lines.append("<i>Никому не передавайте ссылку: она открывает личный доступ.</i>")
     return "\n".join(lines)
 
 
@@ -179,26 +242,33 @@ def _status_text(owner_id: int) -> str:
     plan = data["plan"]
 
     lines = [
-        "📊 Статус робота",
-        f"Каналы: {channels['total']} (активных {channels['active']})",
-        f"Расписание: {'включено' if robot['schedule_enabled'] else 'выключено'}",
+        "<b>📊 Статус робота</b>",
+        "",
+        "<b>Каналы</b>",
+        f"Всего: <b>{channels['total']}</b> · активных: <b>{channels['active']}</b>",
+        "",
+        "<b>Расписание</b>",
+        "Включено" if robot["schedule_enabled"] else "Выключено",
     ]
     if robot.get("next_run_at"):
-        lines.append(f"Следующий запуск: {robot['next_run_at'].replace('T', ' в ')}")
+        next_run = escape(str(robot["next_run_at"]).replace("T", " в "))
+        lines.append(f"Следующий запуск: {next_run}")
 
+    lines.append("")
+    lines.append("<b>Последний запуск</b>")
     if last:
+        started = escape(str(last["started_at"])[:16].replace("-", "."))
+        lines.append(f"{started} — {_status_label(last['status'])}")
         lines.append(
-            f"Последний запуск: {last['started_at'][:16].replace('-', '.')} — "
-            f"{STATUS_LABELS.get(last['status'], last['status'])}"
-        )
-        lines.append(
-            f"Каналов {last['channels_total']}, успешно {last['channels_sent']}, "
-            f"ошибок {last['channels_failed']}"
+            f"Каналов: {last['channels_total']} · успешно: {last['channels_sent']} · "
+            f"ошибок: {last['channels_failed']}"
         )
     else:
-        lines.append("Последний запуск: ещё не было")
+        lines.append("<i>Ещё не было</i>")
 
-    lines.append(f"Контент-план: {plan['label']} ({plan['note'].lower()})")
+    lines.append("")
+    lines.append("<b>Контент-план</b>")
+    lines.append(f"{escape(str(plan['label']))} <i>({escape(str(plan['note']).lower())})</i>")
     return "\n".join(lines)
 
 
@@ -209,38 +279,44 @@ def _plan_text(owner_id: int) -> str:
     summary = data["summary"]
 
     lines = [
-        "📅 Контент-план",
-        f"Период: {plan['label']}",
-        f"Статус: {plan['note']}",
-        f"Материалов: {summary['items']}, успешно {summary['sent']}, ошибок {summary['failed']}",
+        "<b>📅 Контент-план</b>",
+        "",
+        f"<b>Период:</b> {escape(str(plan['label']))}",
+        f"<b>Статус:</b> {escape(str(plan['note']))}",
+        f"<b>Материалов:</b> {summary['items']} · опубликовано: {summary['sent']} · ошибок: {summary['failed']}",
     ]
     if items:
         lines.append("")
+        lines.append("<b>Материалы</b>")
         for item in items[:6]:
-            title = item["title"]
+            title = str(item["title"])
             if len(title) > 60:
                 title = title[:57] + "…"
-            lines.append(f"• {item['publish_date']} {item.get('time', '')} — {title}")
+            publish = f"{escape(str(item['publish_date']))} {escape(str(item.get('time', '')))}".strip()
+            lines.append(f"• <b>{publish}</b> — {escape(title)}")
         if len(items) > 6:
-            lines.append(f"…и ещё {len(items) - 6}")
+            lines.append(f"<i>…и ещё {len(items) - 6}</i>")
     return "\n".join(lines)
 
 
 def _journal_text(owner_id: int) -> str:
     rows = journal.publications(owner_id, limit=8)
     if not rows:
-        return "📓 Журнал публикаций\n\nПубликаций пока нет."
+        return "<b>📓 Журнал публикаций</b>\n\n<i>Публикаций пока нет.</i>"
 
-    lines = ["📓 Журнал публикаций", ""]
+    lines = ["<b>📓 Журнал публикаций</b>", ""]
     for row in rows:
-        channel = row.get("channel_title") or f"Канал #{row['channel_id']}"
-        status = journal.STATUS_LABELS.get(row["status"], row["status"])
-        lines.append(f"• {row['publish_date']} — {channel}: {status}")
-        if row["status"] == "failed" and row.get("error"):
-            error = row["error"]
-            if len(error) > 60:
-                error = error[:57] + "…"
-            lines.append(f"  {error}")
+        channel = escape(str(row.get("channel_title") or f"Канал #{row['channel_id']}"))
+        raw_status = row["status"]
+        status = escape(str(journal.STATUS_LABELS.get(raw_status, raw_status)))
+        icon = JOURNAL_ICONS.get(raw_status, "•")
+        lines.append(f"• <b>{escape(str(row['publish_date']))}</b> — {channel}")
+        lines.append(f"  {icon} {status}")
+        if raw_status == "failed" and row.get("error"):
+            error = str(row["error"])
+            if len(error) > 80:
+                error = error[:77] + "…"
+            lines.append(f"  <i>{escape(error)}</i>")
     return "\n".join(lines)
 
 
@@ -250,17 +326,19 @@ async def _run_text(owner_id: int) -> str:
     # await asyncio.to_thread(notify_publication, result)
     status = result.get("status", "failed")
     if status in ("no_channels", "no_plan", "no_material", "no_plan_period"):
-        return f"🚀 Запуск не выполнен: {STATUS_LABELS.get(status, status)}"
+        return f"<b>🚀 Запуск не выполнен</b>\n\n<i>{_status_label(status)}</i>"
 
     lines = [
-        f"🚀 Запуск #{result.get('run_id', '—')}",
-        f"Статус: {STATUS_LABELS.get(status, status)}",
-        f"Каналов: {result.get('total', 0)}",
-        f"Успешно: {result.get('sent', 0)}",
-        f"Ошибок: {result.get('failed', 0)}",
+        f"<b>🚀 Запуск #{result.get('run_id', '—')}</b>",
+        "",
+        f"<b>Статус:</b> {_status_label(status)}",
+        f"<b>Каналов:</b> {result.get('total', 0)}",
+        f"<b>Успешно:</b> {result.get('sent', 0)}",
+        f"<b>Ошибок:</b> {result.get('failed', 0)}",
     ]
     if status == "partial":
-        lines.append("Проверьте ошибки в панели: раздел «Ошибки».")
+        lines.append("")
+        lines.append("<i>Проверьте ошибки в панели: раздел «Ошибки».</i>")
     return "\n".join(lines)
 
 
@@ -269,17 +347,24 @@ async def _verify_text(owner_id: int) -> str:
 
     channels = storage.list_channels_for_owner(owner_id, active_only=True)
     if not channels:
-        return "🔌 Проверка каналов\n\nНет доступных активных каналов."
+        return "<b>🔌 Проверка каналов</b>\n\n<i>Нет доступных активных каналов.</i>"
 
     results = await verify_channels(channels)
     ok = sum(1 for item in results if item["status"] == "ok")
     lines = [
-        "🔌 Проверка каналов",
-        f"Доступно: {ok} из {len(results)}",
+        "<b>🔌 Проверка каналов</b>",
+        f"Доступно: <b>{ok}</b> из {len(results)}",
     ]
-    for item in results:
-        if item["status"] != "ok":
-            lines.append(f"• {item['chat_id']}: {item.get('message') or item['status']}")
+    problems = [item for item in results if item["status"] != "ok"]
+    if problems:
+        lines.append("")
+        lines.append("<b>Проблемы</b>")
+        for item in problems:
+            message = escape(str(item.get("message") or item["status"]))
+            lines.append(f"• <code>{escape(str(item['chat_id']))}</code> — {message}")
+    else:
+        lines.append("")
+        lines.append("<i>Все каналы доступны.</i>")
     return "\n".join(lines)
 
 
@@ -330,7 +415,7 @@ async def _handle_login_callback(payload: str, user_id: int, event) -> bool:
     status = "confirmed" if payload.startswith("login_confirm:") else "rejected"
     storage.resolve_login_request(request_id, status)
     answer = "✅ Вход подтверждён" if status == "confirmed" else "❌ Вход отклонён"
-    await event.answer(new_text=answer, attachments=[])
+    await _answer(event, f"<b>{answer}</b>")
     return True
 
 
@@ -398,14 +483,16 @@ def build_dispatcher() -> Dispatcher:
             if user_id == settings.app.chief_admin_user_id:
                 record = storage.bind_phone(user_id, settings.app.chief_admin_phone) or record
         if record is None or not record.get("has_access"):
-            await event.send(_no_access_text(), attachments=[_contact_buttons()])
+            await _send(event, _no_access_text(), _contact_buttons())
             return
         if normalize_phone(record.get("phone")) != normalize_phone(settings.app.chief_admin_phone) and record.get("role") == "chief_admin":
-            await event.send(
-                f"Подтвердите телефон {settings.app.chief_admin_phone}, чтобы привязать аккаунт.",
-                attachments=[_contact_buttons()],
+            await _send(
+                event,
+                f"<b>Подтвердите телефон</b>\n\n<code>{escape(settings.app.chief_admin_phone)}</code>\n\n"
+                "<i>Это нужно, чтобы привязать аккаунт.</i>",
+                _contact_buttons(),
             )
-        await event.send(_menu_text(record), attachments=[_menu_buttons(record)])
+        await _send(event, _menu_text(record), _menu_buttons(record))
 
     @dp.message_created()
     async def on_message(event):
@@ -421,18 +508,19 @@ def build_dispatcher() -> Dispatcher:
         if phone:
             record = storage.bind_phone(user_id, phone) or record
             if record and record.get("has_access"):
-                await event.send(
-                    f"Телефон подтверждён: {record.get('phone')}",
-                    attachments=[_menu_buttons(record)],
+                await _send(
+                    event,
+                    f"<b>Телефон подтверждён</b>\n\n<code>{escape(str(record.get('phone') or ''))}</code>",
+                    _menu_buttons(record),
                 )
             else:
                 settings = get_settings()
                 text = (
-                    "Доступ не выдан. Обратитесь к администратору."
+                    "<b>Доступ не выдан</b>\n\n<i>Обратитесь к администратору.</i>"
                     if normalize_phone(phone) != normalize_phone(settings.app.chief_admin_phone)
-                    else "Телефон подтверждён, но доступ ещё не выдан."
+                    else "<b>Телефон подтверждён</b>\n\n<i>Доступ ещё не выдан.</i>"
                 )
-                await event.send(text)
+                await _send(event, text)
             return
 
         text = (message.body.text if message.body else "") or ""
@@ -445,19 +533,25 @@ def build_dispatcher() -> Dispatcher:
                 bound = await _bind_email(user_id, candidate)
                 if bound is not None:
                     if not bound.get("has_access"):
-                        await event.send(
-                            "Аккаунт MAX привязан, но доступ куратора отозван. "
-                            "Обратитесь к главному администратору."
+                        await _send(
+                            event,
+                            "<b>Аккаунт MAX привязан</b>\n\n"
+                            "<i>Доступ куратора отозван. Обратитесь к главному администратору.</i>",
                         )
                         return
-                    await event.send(
-                        "Аккаунт MAX привязан.",
-                        attachments=[_menu_buttons(bound)],
+                    await _send(
+                        event,
+                        "<b>Аккаунт MAX привязан</b>",
+                        _menu_buttons(bound),
                     )
                     return
-                await event.send("Почта не найдена среди кураторов. Проверьте адрес или обратитесь к главному администратору.")
+                await _send(
+                    event,
+                    "<b>Почта не найдена среди кураторов</b>\n\n"
+                    "<i>Проверьте адрес или обратитесь к главному администратору.</i>",
+                )
                 return
-            await event.send(_no_access_text())
+            await _send(event, _no_access_text())
             return
 
         if command == "/run":
@@ -471,14 +565,14 @@ def build_dispatcher() -> Dispatcher:
         elif command == "/channels" and record.get("role") == "chief_admin":
             payload = "channels"
         else:
-            await event.send(_menu_text(record), attachments=[_menu_buttons(record)])
+            await _send(event, _menu_text(record), _menu_buttons(record))
             return
         try:
             answer = await _dispatch(payload, record)
         except Exception as exc:
             logger.exception("Ошибка команды бота")
-            answer = f"Не удалось выполнить действие: {exc}"
-        await event.send(answer, attachments=[_menu_buttons(record)])
+            answer = f"<b>Не удалось выполнить действие</b>\n\n<i>{escape(str(exc))}</i>"
+        await _send(event, answer, _menu_buttons(record))
 
     @dp.message_callback()
     async def on_callback(event):
@@ -488,7 +582,7 @@ def build_dispatcher() -> Dispatcher:
             user_id, getattr(sender, "first_name", "") or "", getattr(sender, "username", "") or ""
         )
         if record is None or not record.get("has_access"):
-            await event.answer(new_text=_no_access_text(), attachments=[])
+            await _answer(event, _no_access_text())
             return
         payload = event.callback.payload or ""
         if await _handle_login_callback(payload, user_id, event):
@@ -498,9 +592,9 @@ def build_dispatcher() -> Dispatcher:
             answer = await _dispatch(payload, record)
         except Exception as exc:
             logger.exception("Ошибка кнопки бота")
-            answer = f"Не удалось выполнить действие: {exc}"
-        attachments = [_panel_buttons()] if panel_action else [_menu_buttons(record)]
-        await event.answer(new_text=answer, attachments=attachments)
+            answer = f"<b>Не удалось выполнить действие</b>\n\n<i>{escape(str(exc))}</i>"
+        keyboard = _panel_buttons() if panel_action else _menu_buttons(record)
+        await _answer(event, answer, keyboard)
 
     @dp.errors()
     async def on_error(event):

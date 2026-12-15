@@ -1,9 +1,18 @@
+import asyncio
+import logging
+from pathlib import Path
+
 from maxapi import Bot
 from maxapi.exceptions import InvalidToken, MaxApiError
 from maxapi.types import InputMediaBuffer
 from maxapi.enums import ParseMode, UploadType
 
 from ..config import get_settings
+
+logger = logging.getLogger(__name__)
+LOGO_PATH = Path(__file__).resolve().parents[1] / "assets" / "logo.png"
+_logo_attachment = None
+_logo_lock = asyncio.Lock()
 
 _bot = None
 
@@ -18,10 +27,41 @@ def get_bot():
 
 
 async def close_bot():
-    global _bot
+    global _bot, _logo_attachment
     if _bot is not None:
         await _bot.close_session()
         _bot = None
+    _logo_attachment = None
+
+
+def reset_logo_attachment() -> None:
+    global _logo_attachment
+    _logo_attachment = None
+
+
+async def get_logo_attachment():
+    global _logo_attachment
+    if get_settings().max_api.transport == "mock":
+        return None
+    if _logo_attachment is not None:
+        return _logo_attachment
+    async with _logo_lock:
+        if _logo_attachment is not None:
+            return _logo_attachment
+        bot = get_bot()
+        if bot is None or not LOGO_PATH.is_file():
+            return None
+        try:
+            media = InputMediaBuffer(
+                buffer=LOGO_PATH.read_bytes(),
+                filename=LOGO_PATH.name,
+                type=UploadType.IMAGE,
+            )
+            _logo_attachment = await bot.upload_media(media)
+        except Exception:
+            logger.exception("Не удалось загрузить логотип бота")
+            return None
+        return _logo_attachment
 
 
 def to_dict(data) -> dict:
