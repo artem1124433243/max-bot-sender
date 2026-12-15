@@ -144,7 +144,7 @@ def _contact_buttons():
 def _menu_text(user: dict) -> str:
     role = user.get("role")
     lines = [
-        "<b>Пульс</b> — робот публикаций",
+        "<b>Пульс кондиций</b> — робот публикаций",
         "",
         "Управляйте рассылкой кнопками ниже или командами:",
         "",
@@ -156,7 +156,7 @@ def _menu_text(user: dict) -> str:
     if role == "chief_admin":
         lines.append("• /channels — каналы и их ID")
         lines.append("")
-        lines.append("<i>Вы главный администратор. Кураторы и каналы — в разделе «Админка» панели.</i>")
+        lines.append("<i>Вы главный администратор. Кураторы и каналы — в разделе «Админ панель».</i>")
     else:
         lines.append("")
         lines.append("<i>Доступные вам каналы и материалы — в панели.</i>")
@@ -201,7 +201,7 @@ def _channels_text() -> str:
         lines.append("<i>Реестр пока пуст.</i>")
     if discovered:
         lines.append("")
-        lines.append("<b>Найдены ботом</b> <i>(добавьте в реестр в «Админке»)</i>")
+        lines.append("<b>Найдены ботом</b> <i>(добавьте в реестр в «Админ панели»)</i>")
         for channel in discovered:
             title = escape(str(channel["title"]))
             chat_id = escape(str(channel["chat_id"]))

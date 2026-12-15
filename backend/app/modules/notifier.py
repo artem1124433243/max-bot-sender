@@ -76,7 +76,7 @@ async def notify_channel_discovered(chat_id: str, title: str, link: str = "") ->
     if link:
         lines.append(f"<b>Ссылка:</b> {escape(str(link))}")
     lines.append("")
-    lines.append("<i>Добавить канал в реестр можно в разделе «Админка» панели.</i>")
+    lines.append("<i>Добавить канал в реестр можно в разделе «Админ панель».</i>")
     await send_user_message(chief["user_id"], "\n".join(lines))
 
 
