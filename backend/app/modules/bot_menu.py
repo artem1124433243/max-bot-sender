@@ -10,6 +10,7 @@ from maxapi.types import (
     BotCommand,
     ButtonsPayload,
     CallbackButton,
+    ClipboardButton,
     RequestContactButton,
 )
 
@@ -121,10 +122,13 @@ def _menu_buttons(user: dict, with_contact: bool = False):
     return ButtonsPayload(buttons=rows).pack()
 
 
-def _panel_buttons():
-    return ButtonsPayload(
-        buttons=[[CallbackButton(text="♻️ Сбросить токен", payload="reset_token")]]
-    ).pack()
+def _panel_buttons(user: dict):
+    rows = []
+    token = user.get("token") or ""
+    if token:
+        rows.append([ClipboardButton(text="📋 Скопировать токен", payload=token)])
+    rows.append([CallbackButton(text="♻️ Сбросить токен", payload="reset_token")])
+    return ButtonsPayload(buttons=rows).pack()
 
 
 def _contact_buttons():
@@ -598,7 +602,9 @@ def build_dispatcher() -> Dispatcher:
         except Exception as exc:
             logger.exception("Ошибка кнопки бота")
             answer = f"<b>Не удалось выполнить действие</b>\n\n<i>{escape(str(exc))}</i>"
-        keyboard = _panel_buttons() if panel_action else _menu_buttons(record)
+        if payload == "reset_token":
+            record = storage.get_user(user_id) or record
+        keyboard = _panel_buttons(record) if panel_action else _menu_buttons(record)
         await _answer(event, answer, keyboard)
 
     @dp.errors()
