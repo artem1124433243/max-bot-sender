@@ -89,10 +89,13 @@ export function AdminPage() {
         setChannels(channelsResponse.items);
         setDiscovered(discoveredResponse.items);
       } else {
-        const channelsResponse = await backendApi.get<{ items: Channel[] }>('/channels');
+        const [channelsResponse, discoveredResponse] = await Promise.all([
+          backendApi.get<{ items: Channel[] }>('/channels'),
+          backendApi.get<{ items: DiscoveredChannel[] }>('/channels/discovered'),
+        ]);
         setCurators([]);
         setChannels(channelsResponse.items);
-        setDiscovered([]);
+        setDiscovered(discoveredResponse.items);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось загрузить админку');
@@ -208,7 +211,7 @@ export function AdminPage() {
         <div className={styles.topbarWrap}>
           <Topbar
             title={isChief ? 'Админка' : 'Реестр каналов'}
-            subtitle={isChief ? 'Кураторы, назначение каналов и реестр' : 'Добавление своих каналов'}
+            subtitle={isChief ? 'Кураторы, назначение каналов и реестр' : 'Свои каналы и каналы, найденные ботом'}
           />
         </div>
 
@@ -378,35 +381,31 @@ export function AdminPage() {
                     <button type="button" onClick={() => void copyId(channel.max_chat_id)}>
                       Копировать ID
                     </button>
-                    {isChief && (
-                      <>
-                        <button type="button" onClick={() => editChannel(channel)}>
-                          Изменить
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            run(
-                              () => backendApi.post(`/channels/${channel.id}/toggle`, {
-                                has_access: !channel.is_active,
-                              }),
-                              channel.is_active ? 'Канал выключен' : 'Канал включён',
-                            )
-                          }
-                        >
-                          {channel.is_active ? 'Выключить' : 'Включить'}
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.danger}
-                          onClick={() =>
-                            run(() => backendApi.delete(`/channels/${channel.id}`), 'Канал удалён')
-                          }
-                        >
-                          Удалить
-                        </button>
-                      </>
-                    )}
+                    <button type="button" onClick={() => editChannel(channel)}>
+                      Изменить
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        run(
+                          () => backendApi.post(`/channels/${channel.id}/toggle`, {
+                            has_access: !channel.is_active,
+                          }),
+                          channel.is_active ? 'Канал выключен' : 'Канал включён',
+                        )
+                      }
+                    >
+                      {channel.is_active ? 'Выключить' : 'Включить'}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.danger}
+                      onClick={() =>
+                        run(() => backendApi.delete(`/channels/${channel.id}`), 'Канал удалён')
+                      }
+                    >
+                      Удалить
+                    </button>
                   </div>
                 </div>
               ))}
@@ -463,13 +462,11 @@ export function AdminPage() {
               <p className={styles.hint}>
                 Можно указать ID или ссылку: если бот уже добавлен в канал, его ID определится
                 автоматически.
-                {isChief &&
-                  ' Иначе добавьте бота администратором в канал — он пришлёт ID в чат главному администратору и канал появится в списке «Найдены ботом» ниже.'}
+                {' Иначе добавьте бота администратором в канал — он появится в списке «Найдены ботом» ниже.'}
               </p>
             </form>
           </section>
 
-          {isChief && (
           <section className={`${styles.card} ${styles.wide} ${styles.discoveredCard}`}>
             <div className={styles.cardHead}>
               <h2>Найдены ботом</h2>
@@ -518,7 +515,6 @@ export function AdminPage() {
               )}
             </div>
           </section>
-          )}
         </div>
 
         <div className={styles.footerBar}>

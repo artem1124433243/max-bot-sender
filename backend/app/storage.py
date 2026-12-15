@@ -407,6 +407,11 @@ def curator_channel_ids(owner_id: int) -> Optional[set]:
     return set(list_curator_channel_ids(owner_id))
 
 
+def list_unadded_discovered_channels() -> list:
+    added = {str(item["max_chat_id"]) for item in list_channels()}
+    return [item for item in list_discovered_channels() if str(item["chat_id"]) not in added]
+
+
 def list_channels_for_owner(owner_id: int, active_only: bool = False) -> list:
     allowed = curator_channel_ids(owner_id)
     if allowed is None:
@@ -574,8 +579,24 @@ def channel_in_use(channel_id: int) -> bool:
     )
 
 
+def channel_curator_count(channel_id: int) -> int:
+    return int(
+        _one(
+            "SELECT COUNT(*) AS total FROM curator_channels WHERE channel_id = ?",
+            (channel_id,),
+        )["total"]
+    )
+
+
 def delete_channel(channel_id: int) -> None:
     _execute("DELETE FROM channels WHERE id = ?", (channel_id,))
+
+
+def remove_curator_channel(record_id: int, channel_id: int) -> None:
+    _execute(
+        "DELETE FROM curator_channels WHERE record_id = ? AND channel_id = ?",
+        (record_id, int(channel_id)),
+    )
 
 
 def get_channel(channel_id: int) -> Optional[dict]:

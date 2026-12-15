@@ -369,23 +369,35 @@ async def channels_add(payload: ChannelPayload, request: Request) -> dict:
     return result
 
 
+def _require_channel_owner(request: Request, channel_id: int) -> dict:
+    user = auth.request_user(request)
+    if not storage.is_chief(user):
+        allowed = storage.curator_channel_ids(user["id"])
+        if allowed is None or int(channel_id) not in allowed:
+            raise auth.ForbiddenError("Канал не назначен вам как куратору")
+    return user
+
+
 @app.put("/api/v1/channels/{channel_id}")
 async def channels_edit(
-    channel_id: int, payload: ChannelPayload, _: dict = Depends(require_admin)
+    channel_id: int, payload: ChannelPayload, request: Request
 ) -> dict:
+    _require_channel_owner(request, channel_id)
     return edit_channel(channel_id, payload.model_dump(exclude_unset=True))
 
 
 @app.post("/api/v1/channels/{channel_id}/toggle")
 async def channels_toggle(
-    channel_id: int, payload: AccessPayload, _: dict = Depends(require_admin)
+    channel_id: int, payload: AccessPayload, request: Request
 ) -> dict:
+    _require_channel_owner(request, channel_id)
     return toggle_channel(channel_id, payload.has_access)
 
 
 @app.delete("/api/v1/channels/{channel_id}")
-async def channels_delete(channel_id: int, _: dict = Depends(require_admin)) -> dict:
-    return delete_channel(channel_id)
+async def channels_delete(request: Request, channel_id: int) -> dict:
+    user = _require_channel_owner(request, channel_id)
+    return delete_channel(channel_id, owner_id=user["id"])
 
 
 @app.post("/api/v1/channels/load")
@@ -394,13 +406,32 @@ async def channels_load(_: dict = Depends(require_admin)) -> dict:
 
 
 @app.get("/api/v1/channels/discovered")
-async def channels_discovered(_: dict = Depends(require_admin)) -> dict:
-    return {"items": storage.list_discovered_channels()}
+async def channels_discovered(request: Request) -> dict:
+    auth.request_user(request)
+    return {"items": storage.list_unadded_discovered_channels()}
 
 
 @app.post("/api/v1/channels/discovered/{chat_id}")
-async def channels_promote_discovered(chat_id: str, _: dict = Depends(require_admin)) -> dict:
-    return promote_discovered(chat_id)
+async def channels_promote_discovered(chat_id: str, request: Request) -> dict:
+    user = auth.request_user(request)
+    if user.get("role") == "curator":
+        found = storage.get_discovered_channel(chat_id)
+        if found is not None:
+            existing = next(
+                (
+                    item
+                    for item in storage.list_channels()
+                    if item["max_chat_id"] == str(found["chat_id"])
+                ),
+                None,
+            )
+            if existing is not None:
+                raise auth.ForbiddenError("Канал уже есть в реестре")
+    result = promote_discovered(chat_id)
+    item = result.get("item")
+    if user.get("role") == "curator" and result.get("status") == "created" and item:
+        storage.add_curator_channel(user["id"], item["id"])
+    return result
 
 
 @app.post("/api/v1/channels/verify")

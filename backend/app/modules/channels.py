@@ -228,10 +228,18 @@ def toggle_channel(channel_id: int, active: bool) -> dict:
     return {"status": "updated", "item": storage.set_channel_active(channel_id, active)}
 
 
-def delete_channel(channel_id: int) -> dict:
+def delete_channel(channel_id: int, owner_id: Optional[int] = None) -> dict:
     current = storage.get_channel(channel_id)
     if current is None:
         raise ChannelError("Канал не найден")
+    owner = storage.get_user_by_id(owner_id) if owner_id is not None else None
+    if owner is not None and not storage.is_chief(owner):
+        if storage.channel_in_use(channel_id) or storage.channel_curator_count(channel_id) > 1:
+            storage.remove_curator_channel(owner_id, channel_id)
+            return {"status": "unlinked"}
+        storage.remove_curator_channel(owner_id, channel_id)
+        storage.delete_channel(channel_id)
+        return {"status": "deleted"}
     if storage.channel_in_use(channel_id):
         raise ChannelError("Канал уже участвовал в публикациях — отключите его вместо удаления")
     storage.delete_channel(channel_id)
