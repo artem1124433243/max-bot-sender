@@ -249,6 +249,13 @@ def init_db(db_path: Path, settings=None) -> None:
             conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
             ensure_chief_admin(conn, settings)
             conn.commit()
+        for blocked_user_id in settings.app.blocked_user_ids:
+            conn.execute(
+                "DELETE FROM bot_users WHERE user_id = ? AND role <> 'chief_admin'",
+                (blocked_user_id,),
+            )
+            conn.execute("DELETE FROM login_requests WHERE max_user_id = ?", (blocked_user_id,))
+        conn.commit()
         if "link" not in _columns(conn, "channels"):
             conn.execute("ALTER TABLE channels ADD COLUMN link TEXT")
             conn.commit()

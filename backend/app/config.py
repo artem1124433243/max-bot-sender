@@ -23,9 +23,10 @@ class AppSettings(BaseModel):
     require_auth: bool = True
     public_url: str = ""
     max_confirmation: bool = True
-    chief_admin_phone: str = "+79965920469"
+    chief_admin_phone: str = "+79826592788"
     chief_admin_token: str = ""
     chief_admin_user_id: int | None = None
+    blocked_user_ids: list[int] = Field(default_factory=list)
 
 
 class ApiSettings(BaseModel):

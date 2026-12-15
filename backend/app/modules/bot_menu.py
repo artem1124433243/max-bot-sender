@@ -51,6 +51,10 @@ def _status_label(status: str) -> str:
     return STATUS_LABELS.get(status, escape(str(status)))
 
 
+def _is_blocked(user_id: int) -> bool:
+    return int(user_id) in set(get_settings().app.blocked_user_ids)
+
+
 async def _message_attachments(keyboard=None) -> list:
     logo = await get_logo_attachment()
     attachments = [logo] if logo is not None else []
@@ -483,6 +487,8 @@ def build_dispatcher() -> Dispatcher:
     async def on_started(event):
         user = event.user
         user_id = user.user_id
+        if _is_blocked(user_id):
+            return
         chat_id = event.chat_id
         settings = get_settings()
         record = storage.update_user_profile(
@@ -508,7 +514,7 @@ def build_dispatcher() -> Dispatcher:
         message = event.message
         sender = message.sender
         user_id = sender.user_id if sender else None
-        if user_id is None:
+        if user_id is None or _is_blocked(user_id):
             return
         first_name = getattr(sender, "first_name", "") or ""
         username = getattr(sender, "username", "") or ""
@@ -586,6 +592,8 @@ def build_dispatcher() -> Dispatcher:
     @dp.message_callback()
     async def on_callback(event):
         user_id = event.callback.user.user_id
+        if _is_blocked(user_id):
+            return
         sender = event.callback.user
         record = storage.update_user_profile(
             user_id, getattr(sender, "first_name", "") or "", getattr(sender, "username", "") or ""
