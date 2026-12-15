@@ -165,9 +165,8 @@ def _menu_text(user: dict) -> str:
 
 def _no_access_text() -> str:
     return (
-        "<b>Доступ к боту публикаций не выдан</b>\n\n"
-        "Если вы куратор, подтвердите телефон кнопкой ниже или обратитесь "
-        "к главному администратору, чтобы указать ваш телефон или ID MAX."
+        "<b>Доступ к боту публикаций не выдан.</b>\n\n"
+        "Для получения доступа обратитесь к администратору бота."
     )
 
 
@@ -498,7 +497,7 @@ def build_dispatcher() -> Dispatcher:
             if user_id == settings.app.chief_admin_user_id:
                 record = storage.bind_phone(user_id, settings.app.chief_admin_phone) or record
         if record is None or not record.get("has_access"):
-            await _send(event, _no_access_text(), _contact_buttons())
+            await _send(event, _no_access_text())
             return
         if normalize_phone(record.get("phone")) != normalize_phone(settings.app.chief_admin_phone) and record.get("role") == "chief_admin":
             await _send(
