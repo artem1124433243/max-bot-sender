@@ -381,6 +381,13 @@ def set_curator_channels(record_id: int, channel_ids: list) -> None:
         conn.close()
 
 
+def add_curator_channel(record_id: int, channel_id: int) -> None:
+    _execute(
+        "INSERT OR IGNORE INTO curator_channels (record_id, channel_id) VALUES (?, ?)",
+        (record_id, int(channel_id)),
+    )
+
+
 def list_curator_channel_ids(record_id: int) -> list:
     return [
         row["channel_id"]

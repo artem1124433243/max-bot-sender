@@ -361,8 +361,12 @@ async def channels(request: Request) -> dict:
 
 
 @app.post("/api/v1/channels")
-async def channels_add(payload: ChannelPayload, _: dict = Depends(require_admin)) -> dict:
-    return add_channel(payload.model_dump())
+async def channels_add(payload: ChannelPayload, request: Request) -> dict:
+    user = auth.request_user(request)
+    result = add_channel(payload.model_dump())
+    if user.get("role") == "curator":
+        storage.add_curator_channel(user["id"], result["item"]["id"])
+    return result
 
 
 @app.put("/api/v1/channels/{channel_id}")

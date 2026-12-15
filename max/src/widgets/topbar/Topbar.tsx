@@ -18,7 +18,7 @@ interface TopbarProps {
 export function Topbar({ title, subtitle, size = 'xl', online = true, actions }: TopbarProps) {
   const now = useNow();
   const { state, logout } = useAuth();
-  const isChief = state.user?.is_chief ?? false;
+  const canOpenAdmin = state.user?.is_chief || state.user?.role === 'curator';
 
   return (
     <header className={styles.topbar}>
@@ -37,7 +37,7 @@ export function Topbar({ title, subtitle, size = 'xl', online = true, actions }:
           <img src={`${A}/icon-clock.svg`} alt="" width={20} height={20} />
           {formatDateTime(now)}
         </time>
-        {isChief && (
+        {canOpenAdmin && (
           <Link to="/admin" className={styles.accountButton}>
             Админка
           </Link>

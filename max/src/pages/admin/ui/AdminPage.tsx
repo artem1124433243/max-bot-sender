@@ -60,6 +60,7 @@ const ROLE_LABELS: Record<AuthUser['role'], string> = {
 export function AdminPage() {
   const { state, logout } = useAuth();
   const me = state.user;
+  const isChief = me?.is_chief ?? false;
 
   const [curators, setCurators] = useState<Curator[]>([]);
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -78,20 +79,27 @@ export function AdminPage() {
     setLoading(true);
     setError(null);
     try {
-      const [usersResponse, channelsResponse, discoveredResponse] = await Promise.all([
-        backendApi.get<{ items: Curator[] }>('/admin/users'),
-        backendApi.get<{ items: Channel[] }>('/channels'),
-        backendApi.get<{ items: DiscoveredChannel[] }>('/channels/discovered'),
-      ]);
-      setCurators(usersResponse.items);
-      setChannels(channelsResponse.items);
-      setDiscovered(discoveredResponse.items);
+      if (isChief) {
+        const [usersResponse, channelsResponse, discoveredResponse] = await Promise.all([
+          backendApi.get<{ items: Curator[] }>('/admin/users'),
+          backendApi.get<{ items: Channel[] }>('/channels'),
+          backendApi.get<{ items: DiscoveredChannel[] }>('/channels/discovered'),
+        ]);
+        setCurators(usersResponse.items);
+        setChannels(channelsResponse.items);
+        setDiscovered(discoveredResponse.items);
+      } else {
+        const channelsResponse = await backendApi.get<{ items: Channel[] }>('/channels');
+        setCurators([]);
+        setChannels(channelsResponse.items);
+        setDiscovered([]);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось загрузить админку');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isChief]);
 
   useEffect(() => {
     void load();
@@ -198,14 +206,18 @@ export function AdminPage() {
       <Sidebar />
       <main className={styles.main}>
         <div className={styles.topbarWrap}>
-          <Topbar title="Админка" subtitle="Кураторы, назначение каналов и реестр" />
+          <Topbar
+            title={isChief ? 'Админка' : 'Реестр каналов'}
+            subtitle={isChief ? 'Кураторы, назначение каналов и реестр' : 'Добавление своих каналов'}
+          />
         </div>
 
         {message && <p className={styles.success}>{message}</p>}
         {error && <p className={styles.error}>{error}</p>}
         {loading && <p className={styles.state}>Загружаем данные…</p>}
 
-        <div className={styles.columns}>
+        <div className={`${styles.columns} ${!isChief ? styles.single : ''}`}>
+          {isChief && (
           <section className={styles.card}>
             <div className={styles.cardHead}>
               <h2>Кураторы</h2>
@@ -339,6 +351,7 @@ export function AdminPage() {
               </div>
             </form>
           </section>
+          )}
 
           <section className={styles.card}>
             <div className={styles.cardHead}>
@@ -365,31 +378,35 @@ export function AdminPage() {
                     <button type="button" onClick={() => void copyId(channel.max_chat_id)}>
                       Копировать ID
                     </button>
-                    <button type="button" onClick={() => editChannel(channel)}>
-                      Изменить
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        run(
-                          () => backendApi.post(`/channels/${channel.id}/toggle`, {
-                            has_access: !channel.is_active,
-                          }),
-                          channel.is_active ? 'Канал выключен' : 'Канал включён',
-                        )
-                      }
-                    >
-                      {channel.is_active ? 'Выключить' : 'Включить'}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.danger}
-                      onClick={() =>
-                        run(() => backendApi.delete(`/channels/${channel.id}`), 'Канал удалён')
-                      }
-                    >
-                      Удалить
-                    </button>
+                    {isChief && (
+                      <>
+                        <button type="button" onClick={() => editChannel(channel)}>
+                          Изменить
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            run(
+                              () => backendApi.post(`/channels/${channel.id}/toggle`, {
+                                has_access: !channel.is_active,
+                              }),
+                              channel.is_active ? 'Канал выключен' : 'Канал включён',
+                            )
+                          }
+                        >
+                          {channel.is_active ? 'Выключить' : 'Включить'}
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.danger}
+                          onClick={() =>
+                            run(() => backendApi.delete(`/channels/${channel.id}`), 'Канал удалён')
+                          }
+                        >
+                          Удалить
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               ))}
@@ -398,13 +415,15 @@ export function AdminPage() {
               )}
             </div>
 
-            <button
-              type="button"
-              className={styles.loadRegistry}
-              onClick={() => run(() => backendApi.post('/channels/load'), 'Реестр загружен')}
-            >
-              Загрузить реестр из файла
-            </button>
+            {isChief && (
+              <button
+                type="button"
+                className={styles.loadRegistry}
+                onClick={() => run(() => backendApi.post('/channels/load'), 'Реестр загружен')}
+              >
+                Загрузить реестр из файла
+              </button>
+            )}
 
             <form className={styles.form} onSubmit={editingChannel ? saveChannel : addChannel}>
               <h3>{editingChannel ? 'Изменить канал' : 'Добавить канал'}</h3>
@@ -443,12 +462,14 @@ export function AdminPage() {
               </div>
               <p className={styles.hint}>
                 Можно указать ID или ссылку: если бот уже добавлен в канал, его ID определится
-                автоматически. Иначе добавьте бота администратором в канал — он пришлёт ID в чат
-                главному администратору и канал появится в списке «Найдены ботом» ниже.
+                автоматически.
+                {isChief &&
+                  ' Иначе добавьте бота администратором в канал — он пришлёт ID в чат главному администратору и канал появится в списке «Найдены ботом» ниже.'}
               </p>
             </form>
           </section>
 
+          {isChief && (
           <section className={`${styles.card} ${styles.wide} ${styles.discoveredCard}`}>
             <div className={styles.cardHead}>
               <h2>Найдены ботом</h2>
@@ -497,6 +518,7 @@ export function AdminPage() {
               )}
             </div>
           </section>
+          )}
         </div>
 
         <div className={styles.footerBar}>
