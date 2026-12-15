@@ -222,11 +222,16 @@ def _panel_text(user: dict) -> str:
         "Ссылка для быстрого входа в панель:",
     ]
     if url:
-        lines.append(url)
+        safe_url = escape(url, quote=True)
+        lines.append(f'<a href="{safe_url}">{safe_url}</a>')
     else:
         lines.append("не настроена")
     lines.append("")
-    lines.append(f"Ссылка на панель: {base or 'не настроена'}")
+    if base:
+        safe_base = escape(base, quote=True)
+        lines.append(f'Ссылка на панель: <a href="{safe_base}">{safe_base}</a>')
+    else:
+        lines.append("Ссылка на панель: не настроена")
     lines.append(f"Токен входа: <code>{escape(token)}</code>" if token else "Токен входа: не указан")
     lines.append("")
     lines.append("<i>Никому не передавайте ссылку: она открывает личный доступ.</i>")
