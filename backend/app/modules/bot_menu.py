@@ -150,16 +150,21 @@ def _channels_text() -> str:
 
 
 def _panel_text(user: dict) -> str:
-    url = _panel_url(user.get("token") or "")
+    token = user.get("token") or ""
+    base = get_settings().app.public_url.rstrip("/")
+    url = _panel_url(token)
     lines = [
         "🖥 Панель управления",
         "",
-        "Ссылка на панель:",
+        "Ссылка для быстрого входа в панель:",
     ]
     if url:
         lines.append(url)
     else:
         lines.append("не настроена")
+    lines.append("")
+    lines.append(f"Ссылка на панель: {base or 'не настроена'}")
+    lines.append(f"Токен входа: {token or 'не указан'}")
     lines.append("")
     lines.append("Никому не передавайте ссылку: она открывает личный доступ.")
     return "\n".join(lines)
