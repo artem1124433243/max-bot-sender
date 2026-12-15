@@ -210,7 +210,7 @@ export function AdminPage() {
       <main className={styles.main}>
         <div className={styles.topbarWrap}>
           <Topbar
-            title={isChief ? 'Админка' : 'Реестр каналов'}
+            title={isChief ? 'Админ панель' : 'Реестр каналов'}
             subtitle={isChief ? 'Кураторы, назначение каналов и реестр' : 'Свои каналы и каналы, найденные ботом'}
           />
         </div>

@@ -39,7 +39,7 @@ export function Topbar({ title, subtitle, size = 'xl', online = true, actions }:
         </time>
         {canOpenAdmin && (
           <Link to="/admin" className={styles.accountButton}>
-            Админка
+            Админ панель
           </Link>
         )}
         <button type="button" className={styles.accountButton} onClick={logout}>

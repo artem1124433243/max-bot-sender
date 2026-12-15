@@ -6,7 +6,7 @@ import { Badge } from '@/shared/ui/Badge/Badge';
 import { IconArrowRight, IconChevronRight } from '@/shared/ui/icons';
 import { ROUTES } from '@/shared/lib/routes';
 import { withToken } from '@/shared/auth/session';
-import { ROBOT_STATES, ROBOT_STATE_KEYS, parseRobotState } from '@/entities/robot';
+import { ROBOT_STATE_KEYS, parseRobotState } from '@/entities/robot';
 import type { RobotState } from '@/entities/robot';
 import { useDashboard } from '@/entities/dashboard';
 import { mapBackendRun } from '@/entities/run';
@@ -73,7 +73,6 @@ export function DashboardPage() {
     robotParam && ROBOT_STATE_KEYS.includes(robotParam as RobotState)
       ? parseRobotState(robotParam)
       : derivedState;
-  const robotConfig = ROBOT_STATES[robotState];
 
   const plan = data?.plan;
   const planBadge = PLAN_BADGES[plan?.status ?? 'missing'];
@@ -93,7 +92,6 @@ export function DashboardPage() {
             title="Главная"
             subtitle="Состояние автоматической рассылки"
             size="lg"
-            online={robotConfig.online}
           />
         </div>
 
